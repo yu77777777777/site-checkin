@@ -1,0 +1,66 @@
+{
+	"pages": [
+		{
+			"path": "pages/login/index",
+			"style": {
+				"navigationBarTitleText": "登录"
+			}
+		},
+		{
+			"path": "pages/checkin/index",
+			"style": {
+				"navigationBarTitleText": "打卡"
+			}
+		},
+		{
+			"path": "pages/record/index",
+			"style": {
+				"navigationBarTitleText": "记录"
+			}
+		},
+		{
+			"path": "pages/profile/index",
+			"style": {
+				"navigationBarTitleText": "我的"
+			}
+		},
+		{
+			"path": "pages/face-register/index",
+			"style": {
+				"navigationBarTitleText": "人脸录入"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "工地打卡系统",
+		"navigationBarBackgroundColor": "#F5F0EB",
+		"backgroundColor": "#F5F0EB"
+	},
+	"tabBar": {
+		"color": "#999999",
+		"selectedColor": "#D97757",
+		"backgroundColor": "#ffffff",
+		"borderStyle": "black",
+		"list": [
+			{
+				"pagePath": "pages/checkin/index",
+				"text": "打卡",
+				"iconPath": "static/images/tab-checkin.png",
+				"selectedIconPath": "static/images/tab-checkin-active.png"
+			},
+			{
+				"pagePath": "pages/record/index",
+				"text": "记录",
+				"iconPath": "static/images/tab-record.png",
+				"selectedIconPath": "static/images/tab-record-active.png"
+			},
+			{
+				"pagePath": "pages/profile/index",
+				"text": "我的",
+				"iconPath": "static/images/tab-profile.png",
+				"selectedIconPath": "static/images/tab-profile-active.png"
+			}
+		]
+	}
+}

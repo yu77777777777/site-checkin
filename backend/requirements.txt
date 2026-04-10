@@ -1,0 +1,37 @@
+# Web框架
+fastapi==0.109.0
+uvicorn==0.27.0
+
+# 数据库
+sqlalchemy==2.0.25
+
+# 数据验证
+pydantic==2.7.0
+
+# 文件上传
+python-multipart==0.0.6
+
+# JWT认证
+python-jose==3.3.0
+
+# 密码加密
+passlib==1.7.4
+bcrypt==4.1.2
+
+# AI 相关依赖
+# 图像处理
+Pillow>=9.0.0
+numpy>=1.21.0
+
+# 百度人脸识别 API
+baidu-aip>=4.16.0
+chardet>=5.0.0
+
+# YOLOv5 安全帽检测
+ultralytics>=8.0.0
+
+# 通义千问 API
+dashscope>=1.14.0
+
+# 环境变量管理
+python-dotenv>=1.0.0

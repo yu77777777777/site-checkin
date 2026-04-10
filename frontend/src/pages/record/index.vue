@@ -1,0 +1,571 @@
+<template>
+    <view class="container">
+        <!-- 月份选择 -->
+        <view class="month-selector">
+            <text class="month-btn prev" @click="prevMonth">‹</text>
+            <text class="month-text">{{ currentYear }}年{{ currentMonth }}月</text>
+            <text class="month-btn next" @click="nextMonth">›</text>
+        </view>
+
+        <!-- 统计信息 -->
+        <view class="stats-bar">
+            <view class="stats-item">
+                <text class="stats-num">{{ stats.totalDays }}</text>
+                <text class="stats-label">出勤天数</text>
+            </view>
+            <view class="stats-item">
+                <text class="stats-num">{{ workHoursData.totalHours }}</text>
+                <text class="stats-label">总工时</text>
+            </view>
+            <view class="stats-item">
+                <text class="stats-num">{{ stats.lateDays }}</text>
+                <text class="stats-label">迟到次数</text>
+            </view>
+        </view>
+
+        <!-- 工时柱状图 -->
+        <view class="chart-section">
+            <text class="chart-title">每日工时</text>
+            <view class="chart-container">
+                <div id="workHoursChart" class="chart"></div>
+            </view>
+        </view>
+
+        <!-- 出勤饼图 -->
+        <view class="chart-section">
+            <text class="chart-title">出勤统计</text>
+            <view class="chart-container">
+                <div id="attendanceChart" class="chart"></div>
+            </view>
+        </view>
+
+        <!-- 加载中提示 -->
+        <view class="loading-tip" v-if="isLoading">
+            <text>加载中...</text>
+        </view>
+
+        <!-- 空数据提示 -->
+        <view class="empty-tip" v-if="!isLoading && recordList.length === 0">
+            <text>暂无打卡记录</text>
+        </view>
+
+        <!-- 打卡记录列表 -->
+        <view class="record-list">
+            <view
+                class="record-card"
+                v-for="(item, index) in recordList"
+                :key="index"
+            >
+                <view class="record-header">
+                    <text class="record-date">{{ item.date }}</text>
+                    <text class="record-week">{{ item.week }}</text>
+                </view>
+                <view class="record-body">
+                    <view class="record-row">
+                        <text class="record-label">上班</text>
+                        <text class="record-time" :class="item.onTimeLate ? 'late' : ''">
+                            {{ item.onTime || '--:--' }}
+                        </text>
+                        <text class="record-status" v-if="item.onTime">✓</text>
+                    </view>
+                    <view class="record-row">
+                        <text class="record-label">下班</text>
+                        <text class="record-time">{{ item.offTime || '--:--' }}</text>
+                        <text class="record-status" v-if="item.offTime">✓</text>
+                    </view>
+                    <view class="record-row" v-if="item.address">
+                        <text class="record-label">位置</text>
+                        <text class="record-location">{{ item.address }}</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+    </view>
+</template>
+
+<script>
+// 导入API方法
+import { getMonthRecords, getStats, getWorkHours } from '@/api/request.js'
+
+export default {
+    data() {
+        return {
+            currentYear: 0,    // 当前选中年份
+            currentMonth: 0,   // 当前选中月份
+            isLoading: false,  // 是否正在加载
+            stats: {
+                totalDays: 0,
+                normalDays: 0,
+                lateDays: 0,
+                earlyLeaveDays: 0
+            },
+            workHoursData: {
+                dailyHours: [],
+                totalHours: 0
+            },
+            recordList: [],         // 打卡记录列表
+            workHoursChart: null,   // 工时图表实例
+            attendanceChart: null   // 出勤图表实例
+        }
+    },
+
+    // 页面加载时
+    onLoad() {
+        // 检查登录状态
+        const token = uni.getStorageSync('token');
+        if (!token) {
+            uni.reLaunch({ url: '/pages/login/index' });
+            return;
+        }
+
+        // 初始化为当前年月
+        const now = new Date();
+        this.currentYear = now.getFullYear();
+        this.currentMonth = now.getMonth() + 1;
+
+        // 加载数据
+        this.loadRecords();
+    },
+
+    methods: {
+        // 上一月
+        prevMonth() {
+            if (this.currentMonth === 1) {
+                this.currentMonth = 12;
+                this.currentYear--;
+            } else {
+                this.currentMonth--;
+            }
+            this.loadRecords();
+        },
+
+        // 下一月
+        nextMonth() {
+            if (this.currentMonth === 12) {
+                this.currentMonth = 1;
+                this.currentYear++;
+            } else {
+                this.currentMonth++;
+            }
+            this.loadRecords();
+        },
+
+        // 加载打卡记录
+        async loadRecords() {
+            this.isLoading = true;
+
+            try {
+                // 并行请求统计数据、工时数据和记录列表
+                const [statsRes, workHoursRes, recordsRes] = await Promise.all([
+                    getStats(this.currentYear, this.currentMonth),
+                    getWorkHours(this.currentYear, this.currentMonth),
+                    getMonthRecords(this.currentYear, this.currentMonth)
+                ]);
+
+                // 更新统计数据（后端返回 snake_case，前端需要转换为 camelCase）
+                this.stats = {
+                    totalDays: statsRes.total_days || 0,
+                    normalDays: statsRes.normal_days || 0,
+                    lateDays: statsRes.late_days || 0,
+                    earlyLeaveDays: statsRes.early_leave_days || 0
+                };
+                // 后端返回 snake_case，前端需要转换为 camelCase
+                this.workHoursData = {
+                    dailyHours: workHoursRes.daily_hours || [],
+                    totalHours: workHoursRes.total_hours || 0
+                };
+
+                // 处理记录数据
+                this.recordList = this.processRecords(recordsRes);
+
+                // 初始化图表
+                this.$nextTick(() => {
+                    this.initWorkHoursChart();
+                    this.initAttendanceChart();
+                });
+
+            } catch (error) {
+                console.error('加载记录失败', error);
+                uni.showToast({
+                    title: error.message || '加载失败',
+                    icon: 'none'
+                });
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        // 初始化工时柱状图
+        initWorkHoursChart() {
+            // 检查 ECharts 是否加载
+            if (typeof echarts === 'undefined') {
+                console.error('ECharts 未加载');
+                return;
+            }
+
+            const chartDom = document.getElementById('workHoursChart');
+            if (!chartDom) return;
+
+            // 如果图表已存在，销毁重建
+            if (this.workHoursChart) {
+                this.workHoursChart.dispose();
+            }
+
+            this.workHoursChart = echarts.init(chartDom);
+
+            // 准备数据
+            const days = this.workHoursData.dailyHours.map(item => item.day + '日');
+            const hours = this.workHoursData.dailyHours.map(item => item.work_hours);
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: '{b}: {c} 小时'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '10%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: days,
+                    axisLabel: {
+                        fontSize: 10,
+                        color: '#999'
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: {
+                        fontSize: 10,
+                        color: '#999'
+                    }
+                },
+                series: [{
+                    data: hours,
+                    type: 'bar',
+                    barWidth: '50%',
+                    itemStyle: {
+                        color: {
+                            type: 'linear',
+                            x: 0, y: 0, x2: 0, y2: 1,
+                            colorStops: [
+                                { offset: 0, color: '#e98363' },
+                                { offset: 1, color: '#D97757' }
+                            ]
+                        },
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                }]
+            };
+
+            this.workHoursChart.setOption(option);
+        },
+
+        // 初始化出勤饼图
+        initAttendanceChart() {
+            // 检查 ECharts 是否加载
+            if (typeof echarts === 'undefined') {
+                console.error('ECharts 未加载');
+                return;
+            }
+
+            const chartDom = document.getElementById('attendanceChart');
+            if (!chartDom) return;
+
+            // 如果图表已存在，销毁重建
+            if (this.attendanceChart) {
+                this.attendanceChart.dispose();
+            }
+
+            this.attendanceChart = echarts.init(chartDom);
+
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: {c}天 ({d}%)'
+                },
+                legend: {
+                    bottom: '0',
+                    left: 'center',
+                    itemWidth: 10,
+                    itemHeight: 10,
+                    textStyle: {
+                        fontSize: 11,
+                        color: '#666'
+                    }
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '65%'],
+                    center: ['50%', '45%'],
+                    avoidLabelOverlap: false,
+                    label: {
+                        show: false
+                    },
+                    data: [
+                        {
+                            value: this.stats.normalDays,
+                            name: '正常',
+                            itemStyle: { color: '#52c41a' }
+                        },
+                        {
+                            value: this.stats.lateDays,
+                            name: '迟到',
+                            itemStyle: { color: '#faad14' }
+                        },
+                        {
+                            value: this.stats.earlyLeaveDays,
+                            name: '早退',
+                            itemStyle: { color: '#f5222d' }
+                        }
+                    ]
+                }]
+            };
+
+            this.attendanceChart.setOption(option);
+        },
+
+        // 处理记录数据（将后端数据转换为前端需要的格式）
+        processRecords(records) {
+            // 按日期分组
+            const dateMap = {};
+
+            records.forEach(record => {
+                const date = new Date(record.check_time);
+                const dateKey = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+
+                if (!dateMap[dateKey]) {
+                    dateMap[dateKey] = {
+                        date: this.formatDate(date),
+                        week: this.getWeekDay(date),
+                        onTime: '',
+                        offTime: '',
+                        onTimeLate: false,
+                        address: record.address || ''
+                    };
+                }
+
+                const time = this.formatTime(date);
+                if (record.check_type === 'in') {
+                    dateMap[dateKey].onTime = time;
+                    // 判断是否迟到（9点后算迟到）
+                    if (date.getHours() >= 9) {
+                        dateMap[dateKey].onTimeLate = true;
+                    }
+                } else if (record.check_type === 'out') {
+                    dateMap[dateKey].offTime = time;
+                }
+            });
+
+            // 转换为数组
+            return Object.values(dateMap);
+        },
+
+        // 格式化日期
+        formatDate(date) {
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${month}/${day}`;
+        },
+
+        // 格式化时间
+        formatTime(date) {
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            return `${hours}:${minutes}`;
+        },
+
+        // 获取星期几
+        getWeekDay(date) {
+            const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            return weekDays[date.getDay()];
+        }
+    }
+}
+</script>
+
+<style>
+.container {
+    background-color: #F5F0EB;
+    min-height: 100vh;
+    padding: 20px;
+    padding-bottom: 80px;
+}
+
+/* 月份选择器 */
+.month-selector {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 15px 20px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.month-btn {
+    font-size: 22px;
+    font-weight: bold;
+    color: #D97757;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    opacity: 0.9;
+    line-height: 1;
+    padding-bottom: 3px;
+}
+
+.month-btn:active {
+    color: #D97757;
+    opacity: 1;
+    transform: scale(0.9);
+}
+
+.month-btn.prev {
+    margin-right: 15px;
+}
+
+.month-btn.next {
+    margin-left: 15px;
+}
+
+.month-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a1a1a;
+    min-width: 130px;
+    text-align: center;
+    line-height: 1.4;
+}
+
+/* 统计信息 */
+.stats-bar {
+    display: flex;
+    justify-content: space-around;
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.stats-bar .stats-item {
+    text-align: center;
+}
+
+.stats-num {
+    display: block;
+    font-size: 20px;
+    font-weight: 600;
+    color: #D97757;
+    margin-bottom: 4px;
+}
+
+.stats-bar .stats-label {
+    display: block;
+    font-size: 12px;
+    color: #999;
+}
+
+/* 加载提示 */
+.loading-tip,
+.empty-tip {
+    text-align: center;
+    padding: 40px 0;
+    color: #999;
+}
+
+/* 记录列表 */
+.record-card {
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.record-header {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f0f0f0;
+    margin-bottom: 10px;
+}
+
+.record-date {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1a1a1a;
+}
+
+.record-week {
+    font-size: 13px;
+    color: #999;
+}
+
+.record-row {
+    display: flex;
+    align-items: center;
+    padding: 6px 0;
+}
+
+.record-label {
+    width: 50px;
+    font-size: 13px;
+    color: #999;
+}
+
+.record-time {
+    flex: 1;
+    font-size: 14px;
+    color: #1a1a1a;
+}
+
+.record-time.late {
+    color: #e74c3c;
+}
+
+.record-status {
+    color: #27ae60;
+    font-size: 14px;
+}
+
+.record-location {
+    flex: 1;
+    font-size: 13px;
+    color: #666;
+}
+
+/* 图表区域 */
+.chart-section {
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.chart-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 10px;
+    display: block;
+}
+
+.chart-container {
+    width: 100%;
+}
+
+.chart {
+    width: 100%;
+    height: 200px;
+}
+</style>
