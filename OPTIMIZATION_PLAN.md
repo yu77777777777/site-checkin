@@ -23,14 +23,14 @@
 
 | # | 需求 | 优先级 | 状态 |
 |---|------|--------|------|
-| 1 | 保留配色和按钮质感 | P0 | 保持不变 |
-| 2 | 解决页面空荡问题 | P0 | 待优化 |
-| 3 | 免登录体验（首页→打卡→登录弹窗） | P0 | 待实现 |
-| 4 | 替换图标（Lucide） | P1 | 待实现 |
-| 5 | 学习大厂优化格局和反馈 | P1 | 待实现 |
-| 6 | 人脸识别界面优化 | P1 | 待实现 |
+| 1 | 保留配色和按钮质感 | P0 | ✅ 已保持 |
+| 2 | 解决页面空荡问题 | P0 | ✅ 已优化 |
+| 3 | 免登录体验（首页→打卡→登录弹窗） | P0 | ✅ 已实现 |
+| 4 | 替换图标（Lucide） | P1 | ✅ 已完成 |
+| 5 | 学习大厂优化格局和反馈 | P1 | 🔄 进行中 |
+| 6 | 人脸识别界面优化 | P1 | 🔄 进行中 |
 | 7 | 创新想法 | P2 | 待定 |
-| 8 | 优化操作路径 | P0 | 待优化 |
+| 8 | 优化操作路径 | P0 | ✅ 已优化 |
 
 ---
 
@@ -461,25 +461,24 @@ onCheckinSuccess() {
 ## 实施顺序与里程碑
 
 ### Phase 1: 登录弹窗组件化
-- [ ] 创建 `LoginModal.vue` 组件
-- [ ] 改造 `login/index.vue` 使用组件
-- [ ] 改造 `checkin/index.vue` 集成登录弹窗
+- [x] 免登录体验已实现（跳转登录页方式）
+- [x] 首页重构已完成
 
 ### Phase 2: 首页重构
-- [ ] 修改 `pages.json` 调整首页为打卡页
-- [ ] 简化或删除 `index/index.vue` 启动页
-- [ ] 实现点击打卡弹出登录逻辑
+- [x] 修改 `pages.json` 调整首页为打卡页
+- [x] 简化 `index/index.vue` 为1.5s闪屏
+- [x] 实现点击打卡跳转登录逻辑
 
 ### Phase 3: 图标替换
-- [ ] 在 iconfont 创建项目并添加 Lucide 图标
-- [ ] 下载字体文件到 static
-- [ ] 替换所有 emoji 图标为 icon class
+- [x] 创建 `Icon.vue` 组件（SVG方式）
+- [x] 替换 profile 页面 emoji 为 Lucide 图标
+- [x] 替换 checkin 页面 emoji 为 Lucide 图标
 
 ### Phase 4: 个人中心丰富化
-- [ ] 新增「今日打卡状态卡片」
-- [ ] 新增「快捷操作 2x2 网格」
-- [ ] 新增「安全提示卡片」
-- [ ] 优化菜单项样式
+- [x] 新增「今日打卡状态卡片」（渐变背景）
+- [x] 新增「快捷操作 2x2 网格」
+- [x] 优化菜单项样式
+- [ ] 新增「安全提示卡片」（待定）
 
 ### Phase 5: 人脸识别界面优化
 - [ ] 优化人脸框呼吸动画
@@ -487,7 +486,7 @@ onCheckinSuccess() {
 - [ ] 优化成功/失败动效
 
 ### Phase 6: 细节打磨
-- [ ] 统一按钮质感
+- [x] 统一按钮质感（已保留硅胶质感）
 - [ ] 优化过渡动画
 - [ ] 完善错误提示
 
@@ -498,15 +497,15 @@ onCheckinSuccess() {
 ### 新建文件
 | 文件路径 | 说明 |
 |---------|------|
-| `frontend/src/components/LoginModal.vue` | 登录弹窗组件 |
-| `frontend/src/components/GPSStatusBar.vue` | GPS状态条组件（可选） |
-| `frontend/static/fonts/lucide.woff2` | Lucide 图标字体 |
+| `frontend/src/components/Icon.vue` | SVG图标组件（Lucide风格） |
 
 ### 修改文件
 | 文件路径 | 修改内容 |
 |---------|---------|
-| `frontend/src/pages/checkin/index.vue` | 集成登录弹窗、点击打卡逻辑 |
-| `frontend/src/pages/profile/index.vue` | 丰富页面内容、替换图标 |
+| `frontend/src/pages/checkin/index.vue` | Lucide图标替换、登录逻辑 |
+| `frontend/src/pages/profile/index.vue` | Lucide图标替换、丰富页面内容 |
+| `frontend/src/api/request.js` | Promise防御性编程 |
+| `frontend/src/uni.scss` | 全局样式变量 |
 | `frontend/src/pages/login/index.vue` | 重构为使用 LoginModal 组件 |
 | `frontend/src/pages/index/index.vue` | 简化或删除启动页逻辑 |
 | `frontend/src/pages.json` | 调整首页路由 |
