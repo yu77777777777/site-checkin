@@ -16,7 +16,7 @@
                 <div id="locationMap" class="map"></div>
                 <!-- 重新定位按钮 -->
                 <view class="relocate-btn" @click="relocate">
-                    <text class="relocate-icon">⟳</text>
+                    <Icon name="rotate-ccw" :size="20" color="#D97757" />
                 </view>
             </view>
         </view>
@@ -64,7 +64,7 @@
         <!-- AI 助手测试入口 -->
         <view class="ai-test-section">
             <button class="ai-test-btn" @click="openAiChatModal">
-                <text class="ai-test-icon">🤖</text>
+                <Icon name="bot" :size="18" color="#fff" />
                 <text class="ai-test-text">AI 安全助手</text>
             </button>
         </view>
@@ -89,7 +89,10 @@
         <!-- AI 安全提醒弹窗 -->
         <view class="ai-modal" v-if="showAiModal">
             <view class="ai-modal-content">
-                <text class="ai-modal-title">⚠️ 安全提醒</text>
+                <view class="ai-modal-title-row">
+                    <Icon name="alert-triangle" :size="22" color="#e74c3c" />
+                    <text class="ai-modal-title">安全提醒</text>
+                </view>
                 <view class="ai-reminder">
                     <text class="ai-reminder-text">{{ aiReminder }}</text>
                 </view>
@@ -103,7 +106,10 @@
         <view class="ai-chat-modal" v-if="showAiChatModal">
             <view class="ai-chat-content">
                 <view class="ai-chat-header">
-                    <text class="ai-chat-title">🤖 AI 安全助手</text>
+                    <view class="ai-chat-title-row">
+                        <Icon name="bot" :size="20" color="#fff" />
+                        <text class="ai-chat-title">AI 安全助手</text>
+                    </view>
                     <text class="ai-chat-close" @click="closeAiChatModal">×</text>
                 </view>
                 <view class="ai-chat-messages">
@@ -134,8 +140,13 @@
 <script>
 // 导入API方法
 import { doCheckIn, getTodayRecords, deleteTodayRecords, faceVerifyCheckin, aiChat } from '@/api/request.js'
+// 导入图标组件
+import Icon from '@/components/Icon.vue'
 
 export default {
+    components: {
+        Icon
+    },
     data() {
         return {
             currentDate: '',          // 当前日期
@@ -857,11 +868,6 @@ page {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
-.relocate-icon {
-    font-size: 22px;
-    color: var(--accent-orange);
-}
-
 /* ========== 打卡按钮区域 ========== */
 .checkin-section {
     text-align: center;
@@ -1074,10 +1080,6 @@ page {
     box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
-.ai-test-icon {
-    font-size: 18px;
-}
-
 .ai-test-text {
     font-size: 14px;
     color: #fff;
@@ -1243,13 +1245,18 @@ page {
     border: 1px solid rgba(231, 76, 60, 0.15);
 }
 
+.ai-modal-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
 .ai-modal-title {
-    display: block;
-    text-align: center;
     font-size: 20px;
     font-weight: 700;
     color: var(--danger);
-    margin-bottom: 20px;
     letter-spacing: 2px;
 }
 
@@ -1327,6 +1334,12 @@ page {
     align-items: center;
     padding: 18px 20px;
     background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
+}
+
+.ai-chat-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .ai-chat-title {

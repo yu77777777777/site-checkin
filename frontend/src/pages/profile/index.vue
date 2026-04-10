@@ -4,7 +4,7 @@
         <view class="login-prompt-section" v-if="!isLoggedIn">
             <view class="login-prompt-card">
                 <view class="login-icon-wrapper">
-                    <text class="login-icon">👤</text>
+                    <Icon name="user" :size="48" color="#D97757" />
                 </view>
                 <text class="login-prompt-title">未登录</text>
                 <text class="login-prompt-desc">登录后可享受完整功能</text>
@@ -24,9 +24,69 @@
                 </view>
             </view>
 
+            <!-- 今日打卡状态卡片 -->
+            <view class="today-checkin-card">
+                <view class="today-card-header">
+                    <text class="today-card-title">今日打卡</text>
+                    <text class="today-card-date">{{ todayDate }}</text>
+                </view>
+                <view class="today-card-body">
+                    <view class="today-checkin-item">
+                        <text class="today-checkin-label">上班</text>
+                        <text class="today-checkin-time" :class="{ 'has-record': todayOnTime }">
+                            {{ todayOnTime || '--:--' }}
+                        </text>
+                    </view>
+                    <view class="today-checkin-divider"></view>
+                    <view class="today-checkin-item">
+                        <text class="today-checkin-label">下班</text>
+                        <text class="today-checkin-time" :class="{ 'has-record': todayOffTime }">
+                            {{ todayOffTime || '--:--' }}
+                        </text>
+                    </view>
+                </view>
+            </view>
+
+            <!-- 快捷操作 2x2 网格 -->
+            <view class="quick-actions">
+                <view class="quick-action-item" @click="goToFaceRegister">
+                    <view class="quick-action-icon" style="background: rgba(217, 119, 87, 0.1);">
+                        <Icon name="camera" :size="24" color="#D97757" />
+                    </view>
+                    <text class="quick-action-text">人脸录入</text>
+                    <text class="quick-action-hint" :class="{ 'done': faceRegistered }">
+                        {{ faceRegistered ? '已完成' : '未录入' }}
+                    </text>
+                </view>
+                <view class="quick-action-item" @click="goToRecord">
+                    <view class="quick-action-icon" style="background: rgba(91, 143, 249, 0.1);">
+                        <Icon name="calendar" :size="24" color="#5B8FF9" />
+                    </view>
+                    <text class="quick-action-text">打卡记录</text>
+                    <text class="quick-action-hint">查看历史</text>
+                </view>
+                <view class="quick-action-item" @click="goToHelp">
+                    <view class="quick-action-icon" style="background: rgba(102, 126, 234, 0.1);">
+                        <Icon name="help-circle" :size="24" color="#667EEA" />
+                    </view>
+                    <text class="quick-action-text">帮助中心</text>
+                    <text class="quick-action-hint">常见问题</text>
+                </view>
+                <view class="quick-action-item" @click="goToSettings">
+                    <view class="quick-action-icon" style="background: rgba(82, 196, 26, 0.1);">
+                        <Icon name="settings" :size="24" color="#52c41a" />
+                    </view>
+                    <text class="quick-action-text">设置</text>
+                    <text class="quick-action-hint">偏好设置</text>
+                </view>
+            </view>
+
             <!-- 工时统计 -->
             <view class="stats-section">
-                <text class="section-title">📊 本月统计</text>
+                <view class="section-title-row">
+                    <Icon name="calendar" :size="16" color="#999" />
+                    <text class="section-title">本月统计</text>
+                </view>
                 <view class="stats-row">
                     <view class="stats-item">
                         <text class="stats-value">{{ workStats.totalDays }}</text>
@@ -46,25 +106,25 @@
             <!-- 功能菜单 -->
             <view class="menu-section">
                 <view class="menu-item" @click="goToFaceRegister">
-                    <text class="menu-icon">📷</text>
+                    <Icon name="camera" :size="20" color="#D97757" class="menu-icon" />
                     <text class="menu-text">人脸录入</text>
                     <text class="menu-status" :class="{ 'registered': faceRegistered }">{{ faceRegistered ? '已录入' : '未录入' }}</text>
-                    <text class="menu-arrow">›</text>
+                    <Icon name="chevron-right" :size="18" color="#ccc" class="menu-arrow" />
                 </view>
                 <view class="menu-item" @click="goToProfile">
-                    <text class="menu-icon">📝</text>
+                    <Icon name="file-text" :size="20" color="#D97757" class="menu-icon" />
                     <text class="menu-text">个人信息</text>
-                    <text class="menu-arrow">›</text>
+                    <Icon name="chevron-right" :size="18" color="#ccc" class="menu-arrow" />
                 </view>
                 <view class="menu-item" @click="goToHelp">
-                    <text class="menu-icon">❓</text>
+                    <Icon name="help-circle" :size="20" color="#D97757" class="menu-icon" />
                     <text class="menu-text">帮助与反馈</text>
-                    <text class="menu-arrow">›</text>
+                    <Icon name="chevron-right" :size="18" color="#ccc" class="menu-arrow" />
                 </view>
                 <view class="menu-item" @click="doLogout">
-                    <text class="menu-icon">🚪</text>
+                    <Icon name="log-out" :size="20" color="#e74c3c" class="menu-icon" />
                     <text class="menu-text logout-text">退出登录</text>
-                    <text class="menu-arrow">›</text>
+                    <Icon name="chevron-right" :size="18" color="#ccc" class="menu-arrow" />
                 </view>
             </view>
         </template>
@@ -73,9 +133,14 @@
 
 <script>
 // 导入API方法
-import { getStats, getFaceStatus } from '@/api/request.js'
+import { getStats, getFaceStatus, getTodayRecords } from '@/api/request.js'
+// 导入图标组件
+import Icon from '@/components/Icon.vue'
 
 export default {
+    components: {
+        Icon
+    },
     data() {
         return {
             // 登录状态
@@ -96,7 +161,11 @@ export default {
                 earlyLeaveDays: 0
             },
             // 人脸录入状态
-            faceRegistered: false
+            faceRegistered: false,
+            // 今日打卡
+            todayDate: '',
+            todayOnTime: '',
+            todayOffTime: ''
         }
     },
 
@@ -133,13 +202,25 @@ export default {
             this.isLoggedIn = !!token;
 
             if (this.isLoggedIn) {
+                // 初始化今日日期
+                this.initTodayDate();
                 // 加载用户信息
                 this.loadUserInfo();
                 // 加载统计数据
                 this.loadStats();
                 // 加载人脸状态
                 this.loadFaceStatus();
+                // 加载今日打卡记录
+                this.loadTodayCheckin();
             }
+        },
+
+        // 初始化今日日期
+        initTodayDate() {
+            const now = new Date();
+            const month = now.getMonth() + 1;
+            const day = now.getDate();
+            this.todayDate = `${month}月${day}日`;
         },
 
         // 登录成功回调
@@ -184,6 +265,34 @@ export default {
             }
         },
 
+        // 加载今日打卡记录
+        async loadTodayCheckin() {
+            try {
+                const records = await getTodayRecords();
+                this.todayOnTime = '';
+                this.todayOffTime = '';
+                records.forEach(record => {
+                    const time = this.formatTime(record.check_time);
+                    if (record.check_type === 'in') {
+                        this.todayOnTime = time;
+                    } else if (record.check_type === 'out') {
+                        this.todayOffTime = time;
+                    }
+                });
+            } catch (e) {
+                console.error('加载今日打卡记录失败', e);
+            }
+        },
+
+        // 格式化时间
+        formatTime(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            return `${hours}:${minutes}`;
+        },
+
         // 跳转人脸录入页
         goToFaceRegister() {
             uni.navigateTo({ url: '/pages/face-register/index' });
@@ -201,6 +310,19 @@ export default {
         goToHelp() {
             uni.showToast({
                 title: '帮助页开发中',
+                icon: 'none'
+            });
+        },
+
+        // 跳转打卡记录
+        goToRecord() {
+            uni.switchTab({ url: '/pages/record/index' });
+        },
+
+        // 跳转设置页
+        goToSettings() {
+            uni.showToast({
+                title: '设置页开发中',
                 icon: 'none'
             });
         },
@@ -404,6 +526,123 @@ page {
     letter-spacing: 1px;
 }
 
+/* ========== 今日打卡状态卡片 ========== */
+.today-checkin-card {
+    background: linear-gradient(135deg, #D97757 0%, #c96b4b 100%);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 24px rgba(217, 119, 87, 0.3);
+}
+
+.today-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.today-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    letter-spacing: 1px;
+}
+
+.today-card-date {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.today-card-body {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+}
+
+.today-checkin-item {
+    text-align: center;
+}
+
+.today-checkin-label {
+    display: block;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+}
+
+.today-checkin-time {
+    display: block;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.today-checkin-time.has-record {
+    text-shadow: 0 2px 8px rgba(255, 255, 255, 0.3);
+}
+
+.today-checkin-divider {
+    width: 1px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* ========== 快捷操作 2x2 网格 ========== */
+.quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.quick-action-item {
+    background: var(--bg-card);
+    border-radius: 16px;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: var(--shadow-card);
+    transition: all 0.2s ease;
+}
+
+.quick-action-item:active {
+    transform: scale(0.98);
+    box-shadow: var(--shadow-hover);
+}
+
+.quick-action-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.quick-action-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+}
+
+.quick-action-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+}
+
+.quick-action-hint.done {
+    color: var(--success);
+}
+
 /* ========== 工时统计 ========== */
 .stats-section {
     background-color: var(--bg-card);
@@ -413,12 +652,17 @@ page {
     box-shadow: var(--shadow-card);
 }
 
+.section-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
 .section-title {
     font-size: 12px;
     font-weight: 500;
     color: var(--text-muted);
-    margin-bottom: 20px;
-    display: block;
     letter-spacing: 2px;
     text-transform: uppercase;
 }
@@ -517,7 +761,6 @@ page {
 }
 
 .menu-icon {
-    font-size: 20px;
     margin-right: 14px;
     width: 36px;
     height: 36px;
@@ -541,9 +784,10 @@ page {
 }
 
 .menu-arrow {
-    font-size: 20px;
     color: var(--text-muted);
     font-weight: 300;
+    display: flex;
+    align-items: center;
 }
 
 .menu-status {
