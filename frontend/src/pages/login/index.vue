@@ -1,69 +1,80 @@
 <template>
     <view class="container">
-        <!--logo-->
-        <image class="logo" src="/static/images/logo.png" mode="aspectFit"></image>
+        <!-- Logo 包装 -->
+        <view class="logo-wrapper">
+            <image class="logo" src="/static/images/logo.png" mode="aspectFit"></image>
+        </view>
 
         <!--标题-->
         <text class="title">工地打卡系统</text>
+        <text class="subtitle">CONSTRUCTION SITE CHECK-IN</text>
 
-        <!--切换登录/注册-->
-        <view class="tab-box">
-            <text
-                :class="['tab-item', isLogin ? 'active' : '']"
-                @click="isLogin = true"
-            >登录</text>
-            <text
-                :class="['tab-item', !isLogin ? 'active' : '']"
-                @click="isLogin = false"
-            >注册</text>
+        <!-- 表单卡片 -->
+        <view class="form-card">
+            <!--切换登录/注册-->
+            <view class="tab-box">
+                <text
+                    :class="['tab-item', isLogin ? 'active' : '']"
+                    @click="isLogin = true"
+                >登录</text>
+                <text
+                    :class="['tab-item', !isLogin ? 'active' : '']"
+                    @click="isLogin = false"
+                >注册</text>
+            </view>
+
+            <!--手机号输入框-->
+            <view class="input-group">
+                <text class="input-label">手机号</text>
+                <input
+                    class="input"
+                    type="number"
+                    placeholder="请输入手机号"
+                    maxlength="11"
+                    v-model="phone"
+                    name="phone_{{timestamp}}"
+                    autocomplete="one-time-code"
+                />
+            </view>
+
+            <!--密码输入框-->
+            <view class="input-group">
+                <text class="input-label">密码</text>
+                <view class="password-wrapper">
+                    <input
+                        class="input"
+                        :type="showPassword ? 'text' : 'password'"
+                        placeholder="请输入密码"
+                        maxlength="20"
+                        v-model="password"
+                        name="pwd_{{timestamp}}"
+                        autocomplete="one-time-code"
+                    />
+                    <text class="eye-btn" @click="showPassword = !showPassword">
+                        {{ showPassword ? '👁' : '👁‍🗨' }}
+                    </text>
+                </view>
+            </view>
+
+            <!--注册时需要确认密码-->
+            <view class="input-group" v-if="!isLogin">
+                <text class="input-label">确认密码</text>
+                <input
+                    class="input"
+                    :type="showPassword ? 'text' : 'password'"
+                    placeholder="请再次输入密码"
+                    maxlength="20"
+                    v-model="confirmPassword"
+                    name="cpwd_{{timestamp}}"
+                    autocomplete="one-time-code"
+                />
+            </view>
+
+            <!--登录/注册按钮-->
+            <button class="login-btn" @click="handleSubmit" :disabled="isLoading">
+                {{ isLoading ? '处理中...' : (isLogin ? '登 录' : '注 册') }}
+            </button>
         </view>
-
-        <!--手机号输入框-->
-        <view class="input-group">
-            <input
-                class="input"
-                type="number"
-                placeholder="请输入手机号"
-                maxlength="11"
-                v-model="phone"
-                name="phone_{{timestamp}}"
-                autocomplete="one-time-code"
-            />
-        </view>
-
-        <!--密码输入框-->
-        <view class="input-group">
-            <input
-                class="input"
-                :type="showPassword ? 'text' : 'password'"
-                placeholder="请输入密码"
-                maxlength="20"
-                v-model="password"
-                name="pwd_{{timestamp}}"
-                autocomplete="one-time-code"
-            />
-            <text class="eye-btn" @click="showPassword = !showPassword">
-                {{ showPassword ? '隐藏' : '显示' }}
-            </text>
-        </view>
-
-        <!--注册时需要确认密码-->
-        <view class="input-group" v-if="!isLogin">
-            <input
-                class="input"
-                :type="showPassword ? 'text' : 'password'"
-                placeholder="请再次输入密码"
-                maxlength="20"
-                v-model="confirmPassword"
-                name="cpwd_{{timestamp}}"
-                autocomplete="one-time-code"
-            />
-        </view>
-
-        <!--登录/注册按钮-->
-        <button class="login-btn" @click="handleSubmit" :disabled="isLoading">
-            {{ isLoading ? '处理中...' : (isLogin ? '登录' : '注册') }}
-        </button>
 
         <!--提示文字-->
         <text class="hint" v-if="isLogin">
@@ -72,6 +83,11 @@
         <text class="hint" v-else>
             已有账号？<text class="link" @click="isLogin = true">立即登录</text>
         </text>
+
+        <!-- 底部装饰 -->
+        <view class="footer-decoration">
+            <text class="footer-text">AI 工地安全管理系统</text>
+        </view>
     </view>
 </template>
 
@@ -173,11 +189,12 @@
                     // 提示成功
                     uni.showToast({ title: '登录成功', icon: 'success' });
 
-                    // 跳转到打卡页
+                    // 通过事件总线通知打卡页刷新（登录成功）
+                    uni.$emit('login-success');
+
+                    // 返回打卡页（使用 reLaunch 确保页面状态刷新）
                     setTimeout(() => {
-                        uni.reLaunch({
-                            url: '/pages/checkin/index'
-                        });
+                        uni.reLaunch({ url: '/pages/checkin/index' });
                     }, 1000);
 
                 } catch (error) {
@@ -220,147 +237,294 @@
 </script>
 
 <style>
-    /*页面容器*/
-    .container {
-        background-color: #F5F0EB;
-        min-height: 100vh;
-        padding: 40px 30px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
+/* ========================================
+   温暖工业风 2.0 - 工地人文美学
+   ======================================== */
 
-    /*logo*/
-    .logo {
-        width: 100px;
-        height: 100px;
-        display: block;
-        margin: 0 auto 20px;
-        animation: fadeIn 0.8s ease-out;
-    }
+/* 页面容器 */
+.container {
+    background: #F5F0EB;
+    min-height: 100vh;
+    padding: 50px 30px;
+    font-family: 'Alibaba PuHuiTi', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    position: relative;
+    overflow: hidden;
+}
 
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
+/* 背景装饰 - 工业网格纹理 */
+.container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image:
+        linear-gradient(rgba(217, 119, 87, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(217, 119, 87, 0.03) 1px, transparent 1px);
+    background-size: 20px 20px;
+    pointer-events: none;
+}
 
-    /*标题 */
-    .title {
-        color: #1a1a1a;
-        font-size: 28px;
-        font-weight: 600;
-        text-align: center;
-        margin-bottom: 30px;
-        display: block;
-    }
+/* 顶部装饰条 */
+.container::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #D97757, #e98363, #D97757);
+}
 
-    /*切换tab*/
-    .tab-box {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 30px;
-    }
+/* Logo 包装 */
+.logo-wrapper {
+    position: relative;
+    margin-bottom: 30px;
+    animation: slideDown 0.6s ease-out;
+}
 
-    .tab-item {
-        padding: 10px 30px;
-        font-size: 16px;
-        color: #999;
-        border-bottom: 2px solid transparent;
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-30px);
     }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
 
-    .tab-item.active {
-        color: #D97757;
-        border-bottom-color: #D97757;
-        font-weight: bold;
-    }
+/* Logo */
+.logo {
+    width: 90px;
+    height: 90px;
+    display: block;
+    margin: 0 auto;
+    border-radius: 20px;
+    box-shadow:
+        0 8px 25px rgba(217, 119, 87, 0.25),
+        0 2px 8px rgba(0, 0, 0, 0.08);
+    border: 3px solid rgba(255, 255, 255, 0.8);
+}
 
-    /*输入框容器*/
-    .input-group {
-        margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-        position: relative;
-    }
+/* 标题 */
+.title {
+    color: #1a1a1a;
+    font-size: 26px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+    animation: slideDown 0.6s ease-out 0.1s both;
+}
 
-    /*输入框*/
-    .input {
-        flex: 1;
-        height: 50px;
-        padding: 0 15px;
-        border-radius: 8px;
-        background-color: #ffffff;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    }
+.subtitle {
+    color: #999;
+    font-size: 13px;
+    text-align: center;
+    margin-bottom: 40px;
+    letter-spacing: 1px;
+    animation: slideDown 0.6s ease-out 0.15s both;
+}
 
-    /* 覆盖浏览器自动填充的蓝色背景 */
-    .input:-webkit-autofill,
-    .input:-webkit-autofill:hover,
-    .input:-webkit-autofill:focus,
-    .input:-webkit-autofill:active {
-        -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
-        -webkit-text-fill-color: #1a1a1a !important;
-        transition: background-color 5000s ease-in-out 0s;
-    }
+/* 表单卡片 */
+.form-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 30px 25px;
+    box-shadow:
+        0 4px 20px rgba(0, 0, 0, 0.06),
+        0 1px 3px rgba(0, 0, 0, 0.04);
+    position: relative;
+    animation: slideUp 0.6s ease-out 0.2s both;
+}
 
-    /*显示/隐藏密码按钮*/
-    .eye-btn {
-        position: absolute;
-        right: 15px;
-        font-size: 12px;
-        color: #999;
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
     }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
 
-    /*登录按钮 - 硅胶感效果*/
-    .login-btn {
-        background-color: #D97757;
-        /* 渐变增加质感 */
-        background-image: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
-        color: #ffffff;
-        width: 100%;
-        height: 50px;
-        border-radius: 25px;
-        margin-top: 30px;
-        font-size: 16px;
-        font-weight: bold;
-        /* 深色边框 */
-        border: 2px solid #a85638;
-        /* 内阴影 + 外阴影：营造通透硅胶感 */
-        box-shadow:
-            inset 0 2px 6px rgba(255, 255, 255, 0.3),  /* 内高光 */
-            inset 0 -2px 6px rgba(0, 0, 0, 0.2),       /* 内阴影 */
-            4px 4px 10px rgba(0, 0, 0, 0.2),           /* 外阴影 */
-            -2px -2px 6px rgba(255, 255, 255, 0.2);    /* 外高光 */
-        transition: all 0.2s ease;
-    }
+/* 切换 Tab */
+.tab-box {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 25px;
+    position: relative;
+}
 
-    .login-btn:active {
-        /* 按下时阴影变小，模拟凹陷效果 */
-        box-shadow:
-            inset 0 3px 8px rgba(0, 0, 0, 0.15),
-            2px 2px 5px rgba(0, 0, 0, 0.15),
-            -1px -1px 3px rgba(255, 255, 255, 0.1);
-        transform: translateY(2px);
-    }
+.tab-box::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #eee, transparent);
+}
 
-    .login-btn[disabled] {
-        opacity: 0.6;
-        box-shadow: none;
-    }
+.tab-item {
+    padding: 12px 35px;
+    font-size: 15px;
+    color: #999;
+    position: relative;
+    transition: all 0.3s ease;
+}
 
-    /*提示文字*/
-    .hint {
-        display: block;
-        text-align: center;
-        margin-top: 20px;
-        font-size: 14px;
-        color: #999;
-    }
+.tab-item.active {
+    color: #D97757;
+    font-weight: 600;
+}
 
-    .link {
-        color: #D97757;
-    }
+.tab-item.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 3px;
+    background: #D97757;
+    border-radius: 3px;
+}
+
+/* 输入框容器 */
+.input-group {
+    margin-bottom: 18px;
+    position: relative;
+}
+
+.input-label {
+    display: block;
+    font-size: 12px;
+    color: #999;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+/* 输入框 */
+.input {
+    width: 100%;
+    height: 52px;
+    padding: 0 18px;
+    border-radius: 12px;
+    background: #fafafa;
+    border: 2px solid transparent;
+    font-size: 15px;
+    color: #1a1a1a;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.input:focus {
+    border-color: #D97757;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.1);
+    outline: none;
+}
+
+.input::placeholder {
+    color: #ccc;
+}
+
+/* 覆盖浏览器自动填充 */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px #fafafa inset !important;
+    -webkit-text-fill-color: #1a1a1a !important;
+}
+
+/* 密码容器 */
+.password-wrapper {
+    position: relative;
+}
+
+.eye-btn {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: #999;
+    padding: 8px;
+    cursor: pointer;
+}
+
+/* 登录按钮 - 保留硅胶质感 */
+.login-btn {
+    background: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
+    color: #ffffff;
+    width: 100%;
+    height: 52px;
+    border-radius: 26px;
+    margin-top: 25px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    border: 2px solid #a85638;
+    box-shadow:
+        inset 0 2px 6px rgba(255, 255, 255, 0.35),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.2),
+        6px 6px 15px rgba(217, 119, 87, 0.35),
+        -2px -2px 8px rgba(255, 255, 255, 0.3);
+    transition: all 0.2s ease;
+}
+
+.login-btn:active {
+    box-shadow:
+        inset 0 3px 10px rgba(0, 0, 0, 0.2),
+        2px 2px 6px rgba(217, 119, 87, 0.25);
+    transform: translateY(2px);
+}
+
+.login-btn[disabled] {
+    opacity: 0.6;
+    box-shadow: none;
+}
+
+/* 提示文字 */
+.hint {
+    display: block;
+    text-align: center;
+    margin-top: 25px;
+    font-size: 13px;
+    color: #999;
+    animation: fadeIn 0.5s ease-out 0.4s both;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.link {
+    color: #D97757;
+    font-weight: 500;
+}
+
+/* 底部装饰 */
+.footer-decoration {
+    position: absolute;
+    bottom: 30px;
+    left: 0;
+    right: 0;
+    text-align: center;
+}
+
+.footer-text {
+    font-size: 11px;
+    color: #ccc;
+    letter-spacing: 1px;
+}
 </style>

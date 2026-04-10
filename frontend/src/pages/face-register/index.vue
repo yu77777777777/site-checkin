@@ -211,31 +211,77 @@ export default {
 </script>
 
 <style>
-.container {
-    min-height: 100vh;
-    background-color: #F5F0EB;
-    padding: 20px;
+/* ============================================
+   AI 工地打卡系统 - 温暖工业风
+   Warm Industrial Theme - 与其他页面保持一致
+   ============================================ */
+
+/* ========== CSS 变量 ========== */
+page {
+    --bg-page: #F5F0EB;
+    --bg-card: #FFFFFF;
+    --accent-orange: #D97757;
+    --accent-orange-light: #e98363;
+    --accent-orange-dark: #c96b4b;
+    --accent-blue: #5B8FF9;
+    --text-primary: #1a1a1a;
+    --text-secondary: #666666;
+    --text-muted: #999999;
+    --success: #52c41a;
+    --danger: #e74c3c;
+    --border-light: #f0f0f0;
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
+/* ========== 页面容器 ========== */
+.container {
+    min-height: 100vh;
+    background-color: var(--bg-page);
+    padding: 20px;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+}
+
+/* ========== 头部区域 ========== */
 .header {
     text-align: center;
-    padding: 20px 0;
+    padding: 24px 0;
+    background: var(--bg-card);
+    border-radius: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 顶部装饰线 */
+.header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent-orange) 20%, var(--accent-orange) 80%, transparent);
+    opacity: 0.6;
 }
 
 .title {
     display: block;
-    font-size: 22px;
-    font-weight: 600;
-    color: #1a1a1a;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
     margin-bottom: 8px;
+    letter-spacing: 2px;
 }
 
 .subtitle {
     display: block;
     font-size: 13px;
-    color: #666;
+    color: var(--text-muted);
+    letter-spacing: 1px;
 }
 
+/* ========== 摄像头区域 ========== */
 .camera-section {
     margin: 20px 0;
 }
@@ -243,10 +289,13 @@ export default {
 .camera-wrapper {
     position: relative;
     width: 100%;
-    height: 350px;
+    height: 360px;
     background-color: #000;
-    border-radius: 12px;
+    border-radius: 24px;
     overflow: hidden;
+    box-shadow:
+        var(--shadow-card),
+        0 0 0 3px rgba(217, 119, 87, 0.1);
 }
 
 .camera {
@@ -255,16 +304,28 @@ export default {
     object-fit: cover;
 }
 
+/* 人脸框 - 温暖科技感 */
 .face-frame {
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 200px;
-    height: 260px;
-    border: 3px solid #D97757;
-    border-radius: 100px;
+    width: 160px;
+    height: 200px;
+    border: 3px solid var(--accent-orange);
+    border-radius: 80px;
     pointer-events: none;
+    box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.2);
+    animation: face-guide-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes face-guide-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.2), inset 0 0 30px rgba(217, 119, 87, 0.1);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(217, 119, 87, 0.15), inset 0 0 50px rgba(217, 119, 87, 0.15);
+    }
 }
 
 .captured-image {
@@ -276,45 +337,64 @@ export default {
     object-fit: cover;
 }
 
+/* ========== 状态提示 ========== */
 .status-section {
     text-align: center;
-    padding: 15px 0;
+    padding: 20px 0;
 }
 
 .status-text {
     font-size: 14px;
-    color: #666;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
 }
 
 .status-text.success {
-    color: #52c41a;
+    color: var(--success);
+    font-weight: 500;
 }
 
 .status-text.info {
-    color: #D97757;
+    color: var(--accent-orange);
+    font-weight: 500;
 }
 
+/* ========== 操作按钮 ========== */
 .action-section {
-    padding: 20px 0;
+    padding: 24px 0;
 }
 
+/* 拍照按钮 - 硅胶质感 */
 .capture-btn {
-    width: 80px;
-    height: 80px;
-    border-radius: 40px;
-    background: linear-gradient(180deg, #e98363, #D97757);
+    width: 88px;
+    height: 88px;
+    border-radius: 44px;
+    background: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
     margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 3px solid #a85638;
-    box-shadow: 0 4px 12px rgba(217, 119, 87, 0.3);
+    box-shadow:
+        inset 0 2px 6px rgba(255, 255, 255, 0.35),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.2),
+        6px 6px 15px rgba(217, 119, 87, 0.35),
+        -2px -2px 8px rgba(255, 255, 255, 0.3);
+    transition: all 0.2s ease;
+}
+
+.capture-btn:active {
+    box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.2),
+        2px 2px 6px rgba(217, 119, 87, 0.25);
+    transform: translateY(2px);
 }
 
 .btn-text {
     color: #fff;
     font-size: 16px;
     font-weight: 600;
+    letter-spacing: 2px;
 }
 
 .btn-group {
@@ -326,41 +406,68 @@ export default {
 .retry-btn, .confirm-btn {
     flex: 1;
     max-width: 140px;
-    height: 44px;
-    border-radius: 22px;
+    height: 48px;
+    border-radius: 24px;
     font-size: 15px;
     font-weight: 500;
+    letter-spacing: 1px;
 }
 
 .retry-btn {
     background-color: #f5f5f5;
-    color: #666;
+    color: var(--text-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.retry-btn:active {
+    background-color: #eee;
 }
 
 .confirm-btn {
-    background: linear-gradient(180deg, #e98363, #D97757);
+    background: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
     color: #fff;
-    border: none;
+    border: 2px solid #a85638;
+    box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, 0.3),
+        4px 4px 12px rgba(217, 119, 87, 0.3);
 }
 
+.confirm-btn:active {
+    transform: translateY(2px);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.15),
+        2px 2px 6px rgba(217, 119, 87, 0.25);
+}
+
+/* ========== 已录入状态 ========== */
 .registered-tip {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 15px;
-    background-color: #f6ffed;
-    border-radius: 8px;
-    border: 1px solid #b7eb8f;
+    gap: 10px;
+    padding: 18px;
+    background-color: rgba(82, 196, 26, 0.08);
+    border-radius: 16px;
+    border: 1px solid rgba(82, 196, 26, 0.2);
+    margin-top: 20px;
 }
 
 .tip-icon {
-    color: #52c41a;
-    font-size: 18px;
+    width: 28px;
+    height: 28px;
+    background: var(--success);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
 }
 
 .tip-text {
-    color: #52c41a;
+    color: var(--success);
     font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 1px;
 }
 </style>

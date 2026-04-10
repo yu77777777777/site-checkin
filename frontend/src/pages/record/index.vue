@@ -389,175 +389,164 @@ export default {
 </script>
 
 <style>
+/* ============================================
+   AI 工地打卡系统 - 温暖工业风
+   Warm Industrial Theme - 与打卡页保持一致
+   ============================================ */
+
+/* ========== CSS 变量 ========== */
+page {
+    --bg-page: #F5F0EB;
+    --bg-card: #FFFFFF;
+    --accent-orange: #D97757;
+    --accent-orange-light: #e98363;
+    --accent-orange-dark: #c96b4b;
+    --accent-blue: #5B8FF9;
+    --accent-blue-light: #6ca1f9;
+    --text-primary: #1a1a1a;
+    --text-secondary: #666666;
+    --text-muted: #999999;
+    --success: #52c41a;
+    --danger: #e74c3c;
+    --border-light: #f0f0f0;
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+/* ========== 页面容器 ========== */
 .container {
-    background-color: #F5F0EB;
+    background-color: var(--bg-page);
     min-height: 100vh;
     padding: 20px;
     padding-bottom: 80px;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
 }
 
-/* 月份选择器 */
+/* ========== 月份选择器 ========== */
 .month-selector {
     display: flex;
     justify-content: center;
     align-items: center;
-    background-color: #ffffff;
-    border-radius: 12px;
-    padding: 15px 20px;
-    margin-bottom: 15px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 18px 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 顶部装饰线 */
+.month-selector::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent-orange) 20%, var(--accent-orange) 80%, transparent);
+    opacity: 0.6;
 }
 
 .month-btn {
-    font-size: 22px;
+    font-size: 24px;
     font-weight: bold;
-    color: #D97757;
+    color: var(--accent-orange);
     display: flex;
     align-items: center;
     justify-content: center;
     transition: all 0.2s ease;
     cursor: pointer;
-    opacity: 0.9;
+    opacity: 0.8;
     line-height: 1;
-    padding-bottom: 3px;
+    padding: 8px 16px;
 }
 
 .month-btn:active {
-    color: #D97757;
     opacity: 1;
     transform: scale(0.9);
 }
 
 .month-btn.prev {
-    margin-right: 15px;
+    margin-right: 12px;
 }
 
 .month-btn.next {
-    margin-left: 15px;
+    margin-left: 12px;
 }
 
 .month-text {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
-    color: #1a1a1a;
-    min-width: 130px;
+    color: var(--text-primary);
+    min-width: 140px;
     text-align: center;
     line-height: 1.4;
+    letter-spacing: 1px;
 }
 
-/* 统计信息 */
+/* ========== 统计信息 ========== */
 .stats-bar {
     display: flex;
     justify-content: space-around;
-    background-color: #ffffff;
-    border-radius: 12px;
-    padding: 15px;
-    margin-bottom: 15px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 20px 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-card);
 }
 
 .stats-bar .stats-item {
     text-align: center;
+    flex: 1;
+    position: relative;
+}
+
+.stats-bar .stats-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 40px;
+    width: 1px;
+    background: var(--border-light);
 }
 
 .stats-num {
     display: block;
-    font-size: 20px;
-    font-weight: 600;
-    color: #D97757;
-    margin-bottom: 4px;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--accent-orange);
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
 }
 
 .stats-bar .stats-label {
     display: block;
-    font-size: 12px;
-    color: #999;
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
 }
 
-/* 加载提示 */
-.loading-tip,
-.empty-tip {
-    text-align: center;
-    padding: 40px 0;
-    color: #999;
-}
-
-/* 记录列表 */
-.record-card {
-    background-color: #ffffff;
-    border-radius: 12px;
-    padding: 15px;
-    margin-bottom: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.record-header {
-    display: flex;
-    justify-content: space-between;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #f0f0f0;
-    margin-bottom: 10px;
-}
-
-.record-date {
-    font-size: 15px;
-    font-weight: 600;
-    color: #1a1a1a;
-}
-
-.record-week {
-    font-size: 13px;
-    color: #999;
-}
-
-.record-row {
-    display: flex;
-    align-items: center;
-    padding: 6px 0;
-}
-
-.record-label {
-    width: 50px;
-    font-size: 13px;
-    color: #999;
-}
-
-.record-time {
-    flex: 1;
-    font-size: 14px;
-    color: #1a1a1a;
-}
-
-.record-time.late {
-    color: #e74c3c;
-}
-
-.record-status {
-    color: #27ae60;
-    font-size: 14px;
-}
-
-.record-location {
-    flex: 1;
-    font-size: 13px;
-    color: #666;
-}
-
-/* 图表区域 */
+/* ========== 图表区域 ========== */
 .chart-section {
-    background-color: #ffffff;
-    border-radius: 12px;
-    padding: 15px;
-    margin-bottom: 15px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-card);
 }
 
 .chart-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-bottom: 16px;
     display: block;
+    letter-spacing: 2px;
+    text-transform: uppercase;
 }
 
 .chart-container {
@@ -567,5 +556,124 @@ export default {
 .chart {
     width: 100%;
     height: 200px;
+}
+
+/* ========== 加载提示 ========== */
+.loading-tip,
+.empty-tip {
+    text-align: center;
+    padding: 50px 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+/* ========== 记录列表 ========== */
+.record-card {
+    background-color: var(--bg-card);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 左侧色条装饰 */
+.record-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, var(--accent-orange), var(--accent-orange-light));
+    border-radius: 4px 0 0 4px;
+}
+
+.record-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-light);
+    margin-bottom: 14px;
+}
+
+.record-date {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 1px;
+}
+
+.record-week {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+}
+
+.record-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.record-row {
+    display: flex;
+    align-items: center;
+    padding: 8px 0;
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 10px;
+    padding: 10px 14px;
+}
+
+.record-label {
+    width: 56px;
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 500;
+}
+
+.record-time {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+}
+
+.record-time.late {
+    color: var(--danger);
+}
+
+.record-status {
+    width: 24px;
+    height: 24px;
+    background: var(--success);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 12px;
+    box-shadow: 0 2px 8px rgba(82, 196, 26, 0.3);
+}
+
+.record-location {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.record-location::before {
+    content: '📍';
+    font-size: 12px;
 }
 </style>

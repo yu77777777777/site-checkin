@@ -48,6 +48,18 @@ const request = (url, options = {}) => {
 
   // 返回Promise
   return new Promise((resolve, reject) => {
+    // 防御：确保 resolve 和 reject 都是函数
+    const safeResolve = (value) => {
+      if (typeof resolve === 'function') {
+        resolve(value)
+      }
+    }
+    const safeReject = (error) => {
+      if (typeof reject === 'function') {
+        reject(error)
+      }
+    }
+
     uni.request({
       url: BASE_URL + url,
       ...finalOptions,
@@ -55,7 +67,7 @@ const request = (url, options = {}) => {
         // 请求成功
         if (res.statusCode === 200) {
           // 业务成功
-          resolve(res.data)
+          safeResolve(res.data)
         } else if (res.statusCode === 401) {
           // 未登录或token过期
           uni.removeStorageSync('token')
@@ -63,15 +75,15 @@ const request = (url, options = {}) => {
           uni.reLaunch({
             url: '/pages/login/index'
           })
-          reject(new Error('请先登录'))
+          safeReject(new Error('请先登录'))
         } else {
           // 其他错误
-          reject(new Error(res.data?.detail || '请求失败'))
+          safeReject(new Error(res.data?.detail || '请求失败'))
         }
       },
-      fail: (err) => {
+      fail: () => {
         // 网络错误
-        reject(new Error('网络错误，请检查网络连接'))
+        safeReject(new Error('网络错误，请检查网络连接'))
       }
     })
   })

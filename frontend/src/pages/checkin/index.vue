@@ -417,6 +417,13 @@ export default {
 
         // 统一处理打卡（自动判断上班/下班）
         handleCheckin() {
+            // 检查登录状态
+            const token = uni.getStorageSync('token');
+            if (!token) {
+                uni.navigateTo({ url: '/pages/login/index' });
+                return;
+            }
+
             // 检查位置
             if (!this.longitude || !this.latitude) {
                 uni.showToast({ title: '请先获取位置', icon: 'none' });
@@ -626,13 +633,6 @@ export default {
 
     // 页面加载时
     onLoad() {
-        // 检查登录状态
-        const token = uni.getStorageSync('token');
-        if (!token) {
-            uni.reLaunch({ url: '/pages/login/index' });
-            return;
-        }
-
         // 更新时间
         this.updateTime();
         this.timer = setInterval(() => {
@@ -642,7 +642,33 @@ export default {
         // 获取位置
         this.getLocation();
 
-        // 获取今日打卡记录
+        // 获取今日打卡记录（已登录才获取）
+        const token = uni.getStorageSync('token');
+        if (token) {
+            this.fetchTodayRecords();
+        }
+
+        // 监听登录成功事件（使用箭头函数包装，避免 this 上下文问题）
+        this.loginSuccessHandler = () => {
+            if (typeof this.onLoginSuccess === 'function') {
+                this.onLoginSuccess();
+            }
+        };
+        uni.$on('login-success', this.loginSuccessHandler);
+    },
+
+    // 页面显示时
+    onShow() {
+        // 每次显示时检查登录状态并刷新打卡记录
+        const token = uni.getStorageSync('token');
+        if (token) {
+            this.fetchTodayRecords();
+        }
+    },
+
+    // 登录成功回调
+    onLoginSuccess() {
+        // 刷新今日记录
         this.fetchTodayRecords();
     },
 
@@ -652,199 +678,298 @@ export default {
             clearInterval(this.timer);
         }
         this.stopFaceCamera();
+        // 移除事件监听
+        uni.$off('login-success', this.loginSuccessHandler);
     }
 }
 </script>
 
 <style>
-.container {
-    background-color: #F5F0EB;
-    min-height: 100vh;
-    padding: 20px;
+/* ============================================
+   AI 工地打卡系统 - 温暖工业风
+   Warm Industrial Theme
+   配色：米白 + 珊瑚橙 + 工业蓝
+   ============================================ */
+
+/* ========== CSS 变量 - 温暖工业色板 ========== */
+page {
+    /* 背景色 - 温暖米白，带极淡的暖色调 */
+    --bg-page: #F5F0EB;
+    --bg-card: #FFFFFF;
+
+    /* 上班按钮 - 珊瑚橙，温暖但不刺眼 */
+    --accent-orange: #D97757;
+    --accent-orange-light: #e98363;
+    --accent-orange-dark: #c96b4b;
+    --accent-orange-border: #a85638;
+
+    /* 下班按钮 - 工业蓝，稳定可靠 */
+    --accent-blue: #5B8FF9;
+    --accent-blue-light: #6ca1f9;
+    --accent-blue-dark: #4a7bd9;
+    --accent-blue-border: #3a6bc9;
+
+    /* AI 助手 - 紫蓝渐变，科技感 */
+    --accent-purple: #667EEA;
+    --accent-purple-dark: #764BA2;
+
+    /* 文字层次 */
+    --text-primary: #1a1a1a;
+    --text-secondary: #666666;
+    --text-muted: #999999;
+
+    /* 状态色 */
+    --success: #52c41a;
+    --danger: #e74c3c;
+
+    /* 边框与阴影 */
+    --border-light: #f0f0f0;
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+    --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.08);
 }
 
-/* 时间区域 */
+/* ========== 页面容器 ========== */
+.container {
+    background-color: var(--bg-page);
+    min-height: 100vh;
+    padding: 20px;
+    /* 极淡的噪点纹理增加深度 */
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+}
+
+/* ========== 时间区域 - 核心视觉焦点 ========== */
 .time-section {
     text-align: center;
-    padding: 30px 0;
-    background-color: #ffffff;
-    border-radius: 12px;
+    padding: 36px 24px;
+    background: var(--bg-card);
+    border-radius: 20px;
     margin-bottom: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+/* 顶部装饰线 - 温暖的晨曦感 */
+.time-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent-orange) 20%, var(--accent-orange) 80%, transparent);
+    opacity: 0.7;
 }
 
 .date {
     display: block;
-    font-size: 16px;
-    color: #666;
+    font-size: 13px;
+    color: var(--text-muted);
     margin-bottom: 8px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    font-weight: 500;
 }
 
 .time {
     display: block;
-    font-size: 48px;
-    font-weight: 600;
-    color: #1a1a1a;
-    letter-spacing: 2px;
+    font-size: 54px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 4px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    /* 微妙的时间光晕 */
+    text-shadow: 0 2px 12px rgba(217, 119, 87, 0.12);
 }
 
 .week {
-    display: block;
-    font-size: 14px;
-    color: #999;
-    margin-top: 8px;
+    display: inline-block;
+    font-size: 12px;
+    color: var(--accent-orange);
+    margin-top: 14px;
+    padding: 6px 18px;
+    background: rgba(217, 119, 87, 0.08);
+    border-radius: 20px;
+    letter-spacing: 2px;
+    font-weight: 500;
 }
 
-/* 位置区域 */
+/* ========== 位置区域 ========== */
 .location-section {
-    background-color: #ffffff;
-    border-radius: 12px;
+    background: var(--bg-card);
+    border-radius: 20px;
     padding: 20px;
     margin-bottom: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-card);
 }
 
-/* 重试按钮 */
 .retry-btn {
     display: block;
     font-size: 13px;
-    color: #D97757;
+    color: var(--accent-orange);
     text-align: center;
-    text-decoration: underline;
+    letter-spacing: 1px;
     cursor: pointer;
+    padding: 10px;
+    transition: all 0.2s ease;
+    border-radius: 8px;
 }
 
-/* 地图容器 */
+.retry-btn:active {
+    background: rgba(217, 119, 87, 0.1);
+}
+
 .map-container {
     position: relative;
-    border-radius: 12px;
+    border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    border: 2px solid #f0f0f0;
+    box-shadow: var(--shadow-card);
+    border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .map {
     width: 100%;
-    height: 250px;
+    height: 220px;
+    display: block;
 }
 
-/* 重新定位按钮 */
 .relocate-btn {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
-    width: 36px;
-    height: 36px;
-    background-color: rgba(255, 255, 255, 0.9);
-    border-radius: 8px;
+    right: 12px;
+    bottom: 12px;
+    width: 42px;
+    height: 42px;
+    background: var(--bg-card);
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     cursor: pointer;
     z-index: 1000;
+    transition: all 0.2s ease;
+    border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .relocate-btn:active {
-    background-color: rgba(255, 255, 255, 1);
-    transform: scale(0.95);
+    transform: scale(0.94);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 .relocate-icon {
     font-size: 22px;
-    color: #D97757;
+    color: var(--accent-orange);
 }
 
-/* 打卡按钮区域 */
+/* ========== 打卡按钮区域 ========== */
 .checkin-section {
     text-align: center;
-    margin: 30px 0;
+    padding: 44px 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 15px;
+    gap: 18px;
 }
 
+/* 打卡按钮基础样式 */
 .checkin-btn {
-    width: 140px;
-    height: 140px;
-    border-radius: 70px;
-    /* 硅胶质感：渐变 + 内阴影 + 外阴影 */
-    background-image: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
+    width: 150px;
+    height: 150px;
+    border-radius: 75px;
+    border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    /* 深色边框 */
+    position: relative;
+    cursor: pointer;
+    outline: none;
+    /* 统一的过渡 */
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 上班按钮 - 保留原有硅胶质感（用户要求） */
+.checkin-btn {
+    background-image: linear-gradient(180deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
     border: 3px solid #a85638;
-    /* 内阴影 + 外阴影：营造通透硅胶感 */
     box-shadow:
-        inset 0 3px 10px rgba(255, 255, 255, 0.35),  /* 内高光 */
-        inset 0 -3px 10px rgba(0, 0, 0, 0.2),        /* 内阴影 */
-        6px 6px 15px rgba(0, 0, 0, 0.25),            /* 外阴影 */
-        -3px -3px 8px rgba(255, 255, 255, 0.25);     /* 外高光 */
-    transition: all 0.2s ease;
+        /* 内阴影 - 硅胶通透感 */
+        inset 0 4px 12px rgba(255, 255, 255, 0.35),
+        inset 0 -4px 12px rgba(0, 0, 0, 0.2),
+        /* 外阴影 - 立体感 */
+        6px 6px 20px rgba(0, 0, 0, 0.25),
+        -3px -3px 10px rgba(255, 255, 255, 0.3);
 }
 
 .checkin-btn:active {
-    /* 按下时阴影变小，模拟凹陷效果 */
     box-shadow:
-        inset 0 4px 12px rgba(0, 0, 0, 0.2),
-        3px 3px 8px rgba(0, 0, 0, 0.2),
-        -2px -2px 5px rgba(255, 255, 255, 0.15);
-    transform: translateY(3px);
+        inset 0 4px 16px rgba(0, 0, 0, 0.25),
+        3px 3px 10px rgba(0, 0, 0, 0.2),
+        -2px -2px 6px rgba(255, 255, 255, 0.2);
+    transform: translateY(4px);
 }
 
+/* 下班按钮 - 同样硅胶质感，蓝色调 */
 .checkin-btn.off-btn {
-    /* 下班按钮蓝色，同样的硅胶质感 */
     background-image: linear-gradient(180deg, #6ca1f9 0%, #5B8FF9 50%, #4a7bd9 100%);
     border: 3px solid #3a6bc9;
     box-shadow:
-        inset 0 3px 10px rgba(255, 255, 255, 0.35),
-        inset 0 -3px 10px rgba(0, 0, 0, 0.2),
-        6px 6px 15px rgba(0, 0, 0, 0.25),
-        -3px -3px 8px rgba(255, 255, 255, 0.25);
+        inset 0 4px 12px rgba(255, 255, 255, 0.35),
+        inset 0 -4px 12px rgba(0, 0, 0, 0.2),
+        6px 6px 20px rgba(0, 0, 0, 0.25),
+        -3px -3px 10px rgba(255, 255, 255, 0.3);
 }
 
 .checkin-btn.off-btn:active {
     box-shadow:
-        inset 0 4px 12px rgba(0, 0, 0, 0.2),
-        3px 3px 8px rgba(0, 0, 0, 0.2),
-        -2px -2px 5px rgba(255, 255, 255, 0.15);
-    transform: translateY(3px);
+        inset 0 4px 16px rgba(0, 0, 0, 0.25),
+        3px 3px 10px rgba(0, 0, 0, 0.2),
+        -2px -2px 6px rgba(255, 255, 255, 0.2);
+    transform: translateY(4px);
 }
 
+/* 已完成状态 - 柔和的灰色调 */
 .checkin-btn.disabled {
-    background: #d5d5d5;
-    border-color: #bbb;
-    box-shadow: none;
+    background-image: linear-gradient(180deg, #e8e8e8 0%, #d5d5d5 50%, #c8c8c8 100%);
+    border: 3px solid #bbb;
+    box-shadow:
+        inset 0 2px 8px rgba(255, 255, 255, 0.3),
+        inset 0 -2px 8px rgba(0, 0, 0, 0.1),
+        4px 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .checkin-btn-text {
-    color: #ffffff;
+    color: #FFFFFF;
     font-size: 18px;
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .checkin-hint {
     display: block;
     font-size: 12px;
-    color: #999;
-    margin-top: 5px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    margin-top: 6px;
 }
 
-/* 打卡记录区域 */
+/* ========== 打卡记录区域 ========== */
 .record-section {
-    background-color: #ffffff;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 24px 20px;
+    box-shadow: var(--shadow-card);
 }
 
 .record-title {
-    font-size: 14px;
-    color: #666;
-    margin-bottom: 15px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
     display: block;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 500;
 }
 
 .record-row {
@@ -854,48 +979,122 @@ export default {
 
 .record-item {
     text-align: center;
+    padding: 22px 32px;
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 16px;
+    min-width: 120px;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+/* 打卡状态指示灯 - 柔和发光 */
+.record-item::before {
+    content: '';
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    transition: all 0.4s ease;
+}
+
+.record-item.has-record::before {
+    background: var(--success);
+    box-shadow: 0 0 14px rgba(82, 196, 26, 0.6);
 }
 
 .record-label {
     display: block;
-    font-size: 12px;
-    color: #999;
-    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 500;
 }
 
 .record-time {
     display: block;
-    font-size: 24px;
-    font-weight: 600;
-    color: #1a1a1a;
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
 }
 
 .record-time.success {
-    color: #52c41a;
+    color: var(--success);
+    text-shadow: 0 2px 14px rgba(82, 196, 26, 0.3);
 }
 
-/* 重新打卡按钮 */
 .reset-btn-wrapper {
     text-align: center;
-    margin-top: 15px;
-    padding-top: 15px;
-    border-top: 1px solid #f0f0f0;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-light);
 }
 
 .reset-btn {
-    font-size: 13px;
-    color: #999;
-    text-decoration: underline;
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    transition: color 0.2s ease;
+    padding: 8px 16px;
+    border-radius: 6px;
 }
 
-/* 人脸识别弹窗 */
+.reset-btn:active {
+    color: var(--accent-orange);
+    background: rgba(217, 119, 87, 0.08);
+}
+
+/* ========== AI 助手入口 ========== */
+.ai-test-section {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.ai-test-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
+    border-radius: 30px;
+    border: none;
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+    transition: all 0.25s ease;
+}
+
+.ai-test-btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.ai-test-icon {
+    font-size: 18px;
+}
+
+.ai-test-text {
+    font-size: 14px;
+    color: #fff;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+/* ========== 人脸识别弹窗 ========== */
 .face-modal {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -904,10 +1103,11 @@ export default {
 
 .face-modal-content {
     width: 90%;
-    max-width: 350px;
-    background-color: #fff;
-    border-radius: 16px;
-    padding: 20px;
+    max-width: 340px;
+    background: var(--bg-card);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 }
 
 .modal-title {
@@ -915,17 +1115,19 @@ export default {
     text-align: center;
     font-size: 18px;
     font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 15px;
+    color: var(--text-primary);
+    margin-bottom: 20px;
+    letter-spacing: 2px;
 }
 
 .camera-preview {
     position: relative;
     width: 100%;
-    height: 260px;
-    background-color: #000;
-    border-radius: 12px;
+    height: 280px;
+    background: #000;
+    border-radius: 18px;
     overflow: hidden;
+    border: 2px solid rgba(0, 0, 0, 0.05);
 }
 
 .face-video {
@@ -934,16 +1136,27 @@ export default {
     object-fit: cover;
 }
 
+/* 人脸对准框 - 温暖科技感 */
 .face-guide {
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 160px;
-    height: 200px;
-    border: 2px solid #D97757;
-    border-radius: 80px;
-    pointer-events: none;
+    width: 140px;
+    height: 180px;
+    border: 2px solid var(--accent-orange);
+    border-radius: 70px;
+    box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.2);
+    animation: face-guide-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes face-guide-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.2), inset 0 0 30px rgba(217, 119, 87, 0.1);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(217, 119, 87, 0.15), inset 0 0 50px rgba(217, 119, 87, 0.15);
+    }
 }
 
 .captured-preview {
@@ -959,43 +1172,61 @@ export default {
     display: block;
     text-align: center;
     font-size: 13px;
-    color: #666;
-    margin: 15px 0;
+    color: var(--text-secondary);
+    margin: 18px 0;
+    letter-spacing: 0.5px;
 }
 
 .modal-btns {
     display: flex;
     justify-content: center;
-    gap: 15px;
+    gap: 14px;
 }
 
 .modal-btn {
     flex: 1;
-    max-width: 100px;
-    height: 40px;
-    border-radius: 20px;
+    max-width: 110px;
+    height: 46px;
+    border-radius: 23px;
     font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    border: none;
+    transition: all 0.2s ease;
 }
 
 .modal-btn.cancel {
-    background-color: #f5f5f5;
-    color: #666;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-secondary);
 }
 
-.modal-btn.capture, .modal-btn.confirm {
-    background: linear-gradient(180deg, #e98363, #D97757);
+.modal-btn.cancel:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.modal-btn.capture,
+.modal-btn.confirm {
+    background-image: linear-gradient(180deg, #e98363 0%, #D97757 100%);
     color: #fff;
-    border: none;
+    box-shadow: 0 4px 16px rgba(217, 119, 87, 0.35);
 }
 
-/* AI 安全提醒弹窗 */
+.modal-btn.capture:active,
+.modal-btn.confirm:active {
+    transform: scale(0.96);
+    box-shadow: 0 2px 8px rgba(217, 119, 87, 0.3);
+}
+
+/* ========== AI 安全提醒弹窗 ========== */
 .ai-modal {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1005,32 +1236,35 @@ export default {
 .ai-modal-content {
     width: 85%;
     max-width: 320px;
-    background-color: #fff;
-    border-radius: 16px;
-    padding: 25px 20px;
+    background: var(--bg-card);
+    border-radius: 24px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(231, 76, 60, 0.15);
 }
 
 .ai-modal-title {
     display: block;
     text-align: center;
-    font-size: 18px;
-    font-weight: 600;
-    color: #e74c3c;
-    margin-bottom: 15px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--danger);
+    margin-bottom: 20px;
+    letter-spacing: 2px;
 }
 
 .ai-reminder {
-    background-color: #fff5f5;
-    border-radius: 12px;
-    padding: 15px;
-    margin-bottom: 20px;
-    border: 1px solid #ffe0e0;
+    background: rgba(231, 76, 60, 0.05);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(231, 76, 60, 0.1);
 }
 
 .ai-reminder-text {
     font-size: 14px;
-    color: #333;
-    line-height: 1.6;
+    color: var(--text-primary);
+    line-height: 1.7;
     white-space: pre-wrap;
 }
 
@@ -1040,54 +1274,35 @@ export default {
 }
 
 .ai-modal-btn {
-    width: 120px;
-    height: 42px;
-    border-radius: 21px;
+    width: 140px;
+    height: 46px;
+    border-radius: 23px;
     font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    border: none;
 }
 
 .ai-modal-btn.confirm {
-    background: linear-gradient(180deg, #e98363, #D97757);
+    background-image: linear-gradient(180deg, #e98363 0%, #D97757 100%);
     color: #fff;
-    border: none;
+    box-shadow: 0 4px 16px rgba(217, 119, 87, 0.35);
 }
 
-/* AI 助手测试入口 */
-.ai-test-section {
-    margin-top: 20px;
-    text-align: center;
+.ai-modal-btn.confirm:active {
+    transform: scale(0.96);
 }
 
-.ai-test-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 24px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 25px;
-    border: none;
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-}
-
-.ai-test-icon {
-    font-size: 18px;
-}
-
-.ai-test-text {
-    font-size: 14px;
-    color: #fff;
-    font-weight: 500;
-}
-
-/* AI 对话弹窗 */
+/* ========== AI 对话弹窗 ========== */
 .ai-chat-modal {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1097,55 +1312,77 @@ export default {
 .ai-chat-content {
     width: 90%;
     max-width: 360px;
-    height: 500px;
-    background-color: #fff;
-    border-radius: 16px;
+    height: 520px;
+    background: var(--bg-card);
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 }
 
 .ai-chat-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 15px 20px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 18px 20px;
+    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
 }
 
 .ai-chat-title {
     font-size: 16px;
     font-weight: 600;
     color: #fff;
+    letter-spacing: 1px;
 }
 
 .ai-chat-close {
-    font-size: 24px;
-    color: #fff;
+    font-size: 28px;
+    color: rgba(255, 255, 255, 0.8);
     cursor: pointer;
     line-height: 1;
+    transition: color 0.2s ease;
+    padding: 0 4px;
+}
+
+.ai-chat-close:active {
+    color: #fff;
 }
 
 .ai-chat-messages {
     flex: 1;
-    padding: 15px;
+    padding: 16px;
     overflow-y: auto;
-    background-color: #f8f8f8;
+    background: #fafafa;
 }
 
 .chat-empty {
     text-align: center;
-    padding: 30px 20px;
+    padding: 50px 20px;
 }
 
 .chat-empty-text {
     font-size: 14px;
-    color: #999;
+    color: var(--text-muted);
+    line-height: 1.6;
 }
 
+/* 消息动画 */
 .chat-message {
-    margin-bottom: 12px;
+    margin-bottom: 14px;
     display: flex;
+    animation: message-in 0.3s ease;
+}
+
+@keyframes message-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .chat-message.user {
@@ -1157,64 +1394,90 @@ export default {
 }
 
 .message-text {
-    max-width: 80%;
-    padding: 10px 14px;
-    border-radius: 12px;
+    max-width: 78%;
+    padding: 12px 16px;
+    border-radius: 18px;
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.6;
 }
 
 .chat-message.user .message-text {
-    background-color: #667eea;
+    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
     color: #fff;
+    border-bottom-right-radius: 6px;
 }
 
 .chat-message.assistant .message-text {
-    background-color: #fff;
-    color: #333;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border-bottom-left-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .chat-loading {
     text-align: center;
-    padding: 10px;
+    padding: 16px;
 }
 
 .loading-text {
-    font-size: 12px;
-    color: #999;
+    font-size: 13px;
+    color: var(--text-muted);
+    animation: loading-dots 1.5s ease-in-out infinite;
+}
+
+@keyframes loading-dots {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
 }
 
 .ai-chat-input {
     display: flex;
-    padding: 10px 15px;
-    gap: 10px;
-    background-color: #fff;
-    border-top: 1px solid #eee;
+    padding: 14px 16px;
+    gap: 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-light);
 }
 
 .chat-input {
     flex: 1;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid #ddd;
-    border-radius: 18px;
+    height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border-light);
+    border-radius: 22px;
     font-size: 14px;
-    background-color: #f5f5f5;
+    background: #fafafa;
+    color: var(--text-primary);
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.chat-input::placeholder {
+    color: var(--text-muted);
+}
+
+.chat-input:focus {
+    border-color: rgba(102, 126, 234, 0.5);
+    background: var(--bg-card);
 }
 
 .chat-send-btn {
-    padding: 0 16px;
-    height: 36px;
-    line-height: 36px;
-    border-radius: 18px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 0 22px;
+    height: 44px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
     color: #fff;
     font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
     border: none;
+    transition: all 0.2s ease;
+}
+
+.chat-send-btn:active:not([disabled]) {
+    transform: scale(0.96);
 }
 
 .chat-send-btn[disabled] {
-    opacity: 0.5;
+    opacity: 0.4;
 }
 </style>
