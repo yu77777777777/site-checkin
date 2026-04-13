@@ -99,6 +99,68 @@
             <circle cx="12" cy="7" r="4"/>
         </template>
 
+        <!-- Check (success) -->
+        <template v-else-if="name === 'check'">
+            <polyline points="20 6 9 17 4 12"/>
+        </template>
+
+        <!-- X (fail/close) -->
+        <template v-else-if="name === 'x'">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+        </template>
+
+        <!-- Clock -->
+        <template v-else-if="name === 'clock'">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+        </template>
+
+        <!-- AlertCircle -->
+        <template v-else-if="name === 'alert-circle'">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </template>
+
+        <!-- Timer -->
+        <template v-else-if="name === 'timer'">
+            <circle cx="12" cy="13" r="8"/>
+            <line x1="12" y1="13" x2="12" y2="9"/>
+            <line x1="12" y1="13" x2="15" y2="13"/>
+        </template>
+
+        <!-- ShieldCheck -->
+        <template v-else-if="name === 'shield-check'">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <polyline points="9 12 11 14 15 10"/>
+        </template>
+
+        <!-- MessageCircle -->
+        <template v-else-if="name === 'message-circle'">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </template>
+
+        <!-- Send -->
+        <template v-else-if="name === 'send'">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </template>
+
+        <!-- HardHat (using helmet shape) -->
+        <template v-else-if="name === 'hard-hat'">
+            <path d="M2 18v-3a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3"/>
+            <path d="M4 13V9a8 8 0 0 1 16 0v4"/>
+            <path d="M12 4V2"/>
+            <path d="M8 4V2"/>
+            <path d="M16 4V2"/>
+        </template>
+
+        <!-- ChevronDown -->
+        <template v-else-if="name === 'chevron-down'">
+            <polyline points="6 9 12 15 18 9"/>
+        </template>
+
         <!-- Default circle -->
         <template v-else>
             <circle cx="12" cy="12" r="10"/>
