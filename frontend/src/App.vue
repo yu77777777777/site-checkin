@@ -9,6 +9,16 @@ export default {
   onHide: function () {
     console.log('App Hide')
   },
+  methods: {
+    // 切换暗黑模式
+    toggleDarkMode(enabled) {
+      if (enabled) {
+        document.documentElement.classList.add('dark-mode')
+      } else {
+        document.documentElement.classList.remove('dark-mode')
+      }
+    }
+  }
 }
 </script>
 

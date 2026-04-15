@@ -3,6 +3,7 @@
 处理登录、注册、获取用户信息等请求
 """
 
+import os
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -11,14 +12,22 @@ import bcrypt
 from datetime import datetime, timedelta
 from jose import jwt
 
+# 尝试加载 .env 文件
+try:
+    from dotenv import load_dotenv
+    env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
+    load_dotenv(env_path)
+except ImportError:
+    pass
+
 from ..database import get_db
 from ..models.user import User
 
 # 创建路由器
 router = APIRouter()
 
-# JWT 配置
-SECRET_KEY = "your-secret-key-here-keep-it-safe"  # 生产环境应该用环境变量
+# JWT 配置（优先从环境变量读取）
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'your-secret-key-here-keep-it-safe')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 

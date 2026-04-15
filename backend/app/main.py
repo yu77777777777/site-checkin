@@ -43,9 +43,15 @@ app = FastAPI(
 
 # 配置跨域 (CORS)
 # 允许前端从不同端口/域名访问后端
+# 生产环境请将 allow_origins 改为具体的域名列表
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 生产环境应该改为具体的域名
+    allow_origins=[
+        "http://localhost:5170",
+        "http://localhost:5171",
+        "http://127.0.0.1:5170",
+        "http://127.0.0.1:5171",
+    ],
     allow_credentials=True,
     allow_methods=["*"],  # 允许所有HTTP方法
     allow_headers=["*"],  # 允许所有请求头

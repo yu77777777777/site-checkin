@@ -161,6 +161,43 @@
             <polyline points="6 9 12 15 18 9"/>
         </template>
 
+        <!-- Bell -->
+        <template v-else-if="name === 'bell'">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </template>
+
+        <!-- Info -->
+        <template v-else-if="name === 'info'">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+        </template>
+
+        <!-- MapPin -->
+        <template v-else-if="name === 'map-pin'">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+        </template>
+
+        <!-- Headphones -->
+        <template v-else-if="name === 'headphones'">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+        </template>
+
+        <!-- Unlock -->
+        <template v-else-if="name === 'unlock'">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+        </template>
+
+        <!-- CheckCircle -->
+        <template v-else-if="name === 'check-circle'">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+        </template>
+
         <!-- Default circle -->
         <template v-else>
             <circle cx="12" cy="12" r="10"/>

@@ -241,3 +241,49 @@ export const aiChat = (message) => {
 export const getAiStatus = () => {
   return request('/ai/status')
 }
+
+// ========== 设置相关API（本地存储实现）==========
+
+/**
+ * 获取用户设置（从本地存储）
+ */
+export const getSettings = () => {
+  return new Promise((resolve) => {
+    const settings = uni.getStorageSync('appSettings')
+    if (settings) {
+      resolve(settings)
+    } else {
+      // 返回默认设置
+      resolve({
+        checkinReminder: true,
+        aiReminder: true,
+        attendanceAlert: true,
+        darkMode: false,
+        autoLocation: true
+      })
+    }
+  })
+}
+
+/**
+ * 更新用户设置（保存到本地存储）
+ * @param {object} settings - 设置对象
+ */
+export const updateSettings = (settings) => {
+  return new Promise((resolve) => {
+    uni.setStorageSync('appSettings', settings)
+    resolve({ success: true })
+  })
+}
+
+/**
+ * 退出登录
+ * 注意：由于后端没有专门的logout接口，这里只清理本地存储
+ */
+export const logout = () => {
+  return new Promise((resolve) => {
+    uni.removeStorageSync('token')
+    uni.removeStorageSync('userInfo')
+    resolve({ success: true })
+  })
+}

@@ -65,12 +65,12 @@
                     <text class="quick-action-text">打卡记录</text>
                     <text class="quick-action-hint">查看历史</text>
                 </view>
-                <view class="quick-action-item" @click="goToHelp">
+                <view class="quick-action-item" @click="goToAiAssistant">
                     <view class="quick-action-icon" style="background: rgba(102, 126, 234, 0.1);">
-                        <Icon name="help-circle" :size="24" color="#667EEA" />
+                        <Icon name="message-circle" :size="24" color="#667EEA" />
                     </view>
-                    <text class="quick-action-text">帮助中心</text>
-                    <text class="quick-action-hint">常见问题</text>
+                    <text class="quick-action-text">AI助手</text>
+                    <text class="quick-action-hint">安全问答</text>
                 </view>
                 <view class="quick-action-item" @click="goToSettings">
                     <view class="quick-action-icon" style="background: rgba(82, 196, 26, 0.1);">
@@ -181,6 +181,12 @@ export default {
             }
         };
         uni.$on('login-success', this.loginSuccessHandler);
+
+        // 监听资料更新事件
+        this.profileUpdatedHandler = () => {
+            this.loadUserInfo();
+        };
+        uni.$on('profile-updated', this.profileUpdatedHandler);
     },
 
     // 页面显示时
@@ -193,6 +199,7 @@ export default {
     onUnload() {
         // 移除事件监听
         uni.$off('login-success', this.loginSuccessHandler);
+        uni.$off('profile-updated', this.profileUpdatedHandler);
     },
 
     methods: {
@@ -300,18 +307,17 @@ export default {
 
         // 跳转个人信息页
         goToProfile() {
-            uni.showToast({
-                title: '个人信息页开发中',
-                icon: 'none'
-            });
+            uni.navigateTo({ url: '/pages/profile-edit/index' });
         },
 
         // 跳转帮助页
         goToHelp() {
-            uni.showToast({
-                title: '帮助页开发中',
-                icon: 'none'
-            });
+            uni.navigateTo({ url: '/pages/help/index' });
+        },
+
+        // 跳转AI安全助手
+        goToAiAssistant() {
+            uni.navigateTo({ url: '/pages/ai-assistant/index' });
         },
 
         // 跳转打卡记录
@@ -321,10 +327,7 @@ export default {
 
         // 跳转设置页
         goToSettings() {
-            uni.showToast({
-                title: '设置页开发中',
-                icon: 'none'
-            });
+            uni.navigateTo({ url: '/pages/settings/index' });
         },
 
         // 退出登录

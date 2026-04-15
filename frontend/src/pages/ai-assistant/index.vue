@@ -6,6 +6,11 @@
                 <Icon name="message-circle" :size="24" color="#D97757" />
             </view>
             <text class="header-title">AI安全助手</text>
+            <!-- AI服务状态指示 -->
+            <view class="ai-status" :class="{ online: aiStatus.llmAvailable === true, offline: aiStatus.llmAvailable === false }">
+                <text class="ai-status-dot"></text>
+                <text class="ai-status-text">{{ aiStatus.llmAvailable === null ? '检测中' : (aiStatus.llmAvailable ? '在线' : '离线') }}</text>
+            </view>
         </view>
 
         <!-- 安全数据卡片 -->
@@ -50,45 +55,38 @@
 
         <!-- AI对话区域 -->
         <view class="chat-section">
-            <view class="chat-messages" id="chatMessages">
-                <!-- 欢迎消息 -->
-                <view class="message bot-message" v-if="messages.length === 0">
-                    <view class="message-avatar bot-avatar">
-                        <Icon name="bot" :size="20" color="#D97757" />
-                    </view>
-                    <view class="message-content">
-                        <text class="message-text" v-if="userName">{{ userName }}，您好！我是AI安全助手。</text>
-                        <text class="message-text" v-else>您好！我是AI安全助手。</text>
-                        <text class="message-text">我可以帮您解答：</text>
-                        <text class="message-text">• 工地安全知识</text>
-                        <text class="message-text">• 小程序使用问题</text>
-                        <text class="message-text">• 考勤打卡相关问题</text>
-                        <text class="message-text">请选择上方常见问题或直接输入您的问题～</text>
-                    </view>
+            <!-- 欢迎提示（首次无消息时显示） -->
+            <view class="welcome-hint" v-if="messages.length === 0">
+                <view class="welcome-icon">
+                    <Icon name="bot" :size="28" color="#D97757" />
                 </view>
+                <text class="welcome-text">{{ userName ? userName + '，您好！' : '您好！' }}我是AI安全助手</text>
+                <text class="welcome-sub">我可以帮您解答工地安全知识、小程序使用问题、考勤打卡相关问题</text>
+            </view>
 
-                <!-- 对话消息 -->
+            <!-- 消息列表 -->
+            <scroll-view
+                class="chat-messages"
+                scroll-y
+                :scroll-top="scrollTop"
+                :show-scrollbar="false"
+            >
                 <view
                     class="message"
                     :class="msg.role === 'user' ? 'user-message' : 'bot-message'"
                     v-for="(msg, index) in messages"
                     :key="index"
+                    :id="'msg-' + index"
                 >
-                    <view class="message-avatar" :class="msg.role === 'user' ? 'user-avatar' : 'bot-avatar'" v-if="msg.role === 'bot'">
-                        <Icon name="bot" :size="20" color="#D97757" />
-                    </view>
                     <view class="message-content">
-                        <!-- 加载中显示省略号 -->
-                        <view class="typing-dots" v-if="msg.role === 'bot' && !msg.content">
-                            <text class="typing-dot">.</text>
-                            <text class="typing-dot">.</text>
-                            <text class="typing-dot">.</text>
-                        </view>
-                        <text class="message-text" v-else>{{ msg.content }}</text>
+                        <!-- 消息文本 -->
+                        <text class="message-text">{{ msg.content }}</text>
+                        <!-- 时间戳 -->
+                        <text class="message-time" v-if="msg.time">{{ msg.time }}</text>
                     </view>
                 </view>
 
-            </view>
+            </scroll-view>
 
             <!-- 输入区域 -->
             <view class="input-section">
@@ -105,7 +103,7 @@
                         <Icon name="x" :size="16" color="#999" />
                     </view>
                     <button class="send-btn" :disabled="!inputMessage.trim() || isLoading" @click="sendMessage">
-                        <Icon name="send" :size="20" color="#fff" />
+                        <Icon name="send" :size="18" color="#fff" />
                     </button>
                 </view>
             </view>
@@ -114,7 +112,7 @@
 </template>
 
 <script>
-import { aiChat, getStats } from '@/api/request.js'
+import { aiChat, getStats, getAiStatus } from '@/api/request.js'
 import Icon from '@/components/Icon.vue'
 
 export default {
@@ -126,12 +124,18 @@ export default {
             inputMessage: '',
             messages: [],
             isLoading: false,
+            scrollTop: 0,
+            scrollTrigger: 0, // 滚动触发器
             userName: '',
-            typingTimer: null,  // 打字机效果定时器
+            typingTimer: null,
             safetyStats: {
                 safeCheckins: 0,
                 violations: 0,
                 complianceRate: 100
+            },
+            aiStatus: {
+                llmAvailable: null,
+                helmetAvailable: false
             },
             knowledgeTopics: [
                 { icon: 'hard-hat', title: '安全帽佩戴', question: '进入工地必须佩戴安全帽吗？' },
@@ -146,13 +150,23 @@ export default {
     onLoad() {
         this.loadUserInfo()
         this.loadSafetyStats()
+        this.loadAiStatus()
     },
     onUnload() {
         if (this.typingTimer) {
             clearTimeout(this.typingTimer)
+            this.typingTimer = null
         }
     },
     methods: {
+        // 格式化时间
+        formatTime() {
+            const now = new Date()
+            const hours = now.getHours().toString().padStart(2, '0')
+            const minutes = now.getMinutes().toString().padStart(2, '0')
+            return `${hours}:${minutes}`
+        },
+
         // 加载用户信息
         loadUserInfo() {
             const userInfo = uni.getStorageSync('userInfo')
@@ -190,6 +204,22 @@ export default {
             }
         },
 
+        // 加载AI服务状态
+        async loadAiStatus() {
+            try {
+                const res = await getAiStatus()
+                this.aiStatus = {
+                    llmAvailable: res.llm_available,
+                    helmetAvailable: res.helmet_detection_available
+                }
+            } catch (e) {
+                this.aiStatus = {
+                    llmAvailable: false,
+                    helmetAvailable: false
+                }
+            }
+        },
+
         // 发送消息
         sendMessage() {
             const message = this.inputMessage.trim()
@@ -198,7 +228,8 @@ export default {
             // 添加用户消息
             this.messages.push({
                 role: 'user',
-                content: message
+                content: message,
+                time: this.formatTime()
             })
 
             this.inputMessage = ''
@@ -211,18 +242,25 @@ export default {
             // 调用AI
             this.isLoading = true
 
-            // 添加一个临时消息泡用于打字机效果
+            // 添加AI消息占位
             const botMessageIndex = this.messages.length
             this.messages.push({
                 role: 'bot',
-                content: ''
+                content: '',
+                time: ''
+            })
+
+            // 滚动显示加载状态
+            this.$nextTick(() => {
+                this.scrollToBottom()
             })
 
             aiChat(message).then(res => {
                 const fullReply = res.success ? res.reply : '抱歉，AI服务暂时不可用，请稍后再试。'
                 this.startTypewriter(botMessageIndex, fullReply)
-            }).catch(e => {
+            }).catch(() => {
                 this.messages[botMessageIndex].content = '网络错误，请检查网络连接后重试。'
+                this.messages[botMessageIndex].time = this.formatTime()
                 this.isLoading = false
                 this.$nextTick(() => {
                     this.scrollToBottom()
@@ -230,28 +268,35 @@ export default {
             })
         },
 
-        // 打字机效果
+        // 打字机效果（先慢后快）
         startTypewriter(botMessageIndex, fullText) {
-            let index = 0
+            let charIndex = 0
+            const textLength = fullText.length
+
             const type = () => {
-                if (index < fullText.length) {
-                    index++
-                    // 使用索引直接修改数组元素，确保Vue响应式更新
-                    this.messages[botMessageIndex].content = fullText.substring(0, index)
-                    this.$nextTick(() => {
-                        this.scrollToBottom()
-                    })
-                    this.typingTimer = setTimeout(type, 30) // 每30ms显示一个字符
+                if (charIndex < textLength) {
+                    charIndex++
+                    // 更新消息内容
+                    this.messages[botMessageIndex].content = fullText.slice(0, charIndex)
+                    // 触发滚动
+                    this.scrollToBottom()
+
+                    // 动态调整速度：前50字符25ms，之后12ms
+                    const delay = charIndex <= 50 ? 25 : 12
+                    this.typingTimer = setTimeout(type, delay)
                 } else {
-                    // 打字完成
+                    // 打字完成 - 设置时间戳并标记加载完成
+                    this.messages[botMessageIndex].time = this.formatTime()
                     this.isLoading = false
+                    // 等待 DOM 更新后再滚动，确保时间戳已渲染
                     this.$nextTick(() => {
                         this.scrollToBottom()
                     })
                 }
             }
 
-            type()
+            // 开始打字
+            setTimeout(type, 30)
         },
 
         // 点击问题标签
@@ -260,15 +305,12 @@ export default {
             this.sendMessage()
         },
 
-        // 滚动到底部 - 针对聊天容器内部滚动
+        // 滚动到底部
         scrollToBottom() {
-            this.$nextTick(() => {
-                const chatContainer = document.getElementById('chatMessages')
-                if (chatContainer) {
-                    chatContainer.scrollTop = chatContainer.scrollHeight
-                }
-            })
-        }
+            // 使用递增计数器确保每次都触发滚动
+            this.scrollTrigger++
+            this.scrollTop = this.scrollTrigger * 99999
+        },
     }
 }
 </script>
@@ -292,7 +334,8 @@ page {
     min-height: 100vh;
     background-color: var(--bg-page);
     padding: 16px;
-    padding-bottom: 100px;
+    padding-bottom: 20px;
+    box-sizing: border-box;
 }
 
 /* ========== 页面标题 ========== */
@@ -324,11 +367,59 @@ page {
     letter-spacing: 1px;
 }
 
+/* AI服务状态指示器 */
+.ai-status {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.ai-status.online {
+    background: rgba(82, 196, 26, 0.1);
+}
+
+.ai-status.offline {
+    background: rgba(250, 173, 20, 0.1);
+}
+
+.ai-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    margin-right: 6px;
+}
+
+.ai-status.online .ai-status-dot {
+    background: var(--success);
+}
+
+.ai-status.offline .ai-status-dot {
+    background: #faad14;
+}
+
+.ai-status-text {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+}
+
+.ai-status.online .ai-status-text {
+    color: var(--success);
+}
+
+.ai-status.offline .ai-status-text {
+    color: #faad14;
+}
+
 /* ========== 安全数据卡片 ========== */
 .safety-card {
     background: linear-gradient(135deg, #e98363 0%, #D97757 50%, #c96b4b 100%);
     border-radius: 16px;
-    padding: 20px;
+    padding: 16px 20px;
     margin-bottom: 16px;
     box-shadow: 0 4px 16px rgba(217, 119, 87, 0.3);
 }
@@ -359,10 +450,10 @@ page {
 
 .safety-stat-value {
     display: block;
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 700;
     color: #fff;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -371,14 +462,14 @@ page {
 }
 
 .safety-stat-label {
-    font-size: 11px;
+    font-size: 10px;
     color: rgba(255, 255, 255, 0.7);
-    letter-spacing: 1px;
+    letter-spacing: 0.5px;
 }
 
 .safety-stat-divider {
     width: 1px;
-    height: 40px;
+    height: 32px;
     background: rgba(255, 255, 255, 0.3);
 }
 
@@ -433,171 +524,137 @@ page {
 /* ========== 对话区域 ========== */
 .chat-section {
     background: var(--bg-card);
-    border-radius: 20px;
+    border-radius: 18px;
     overflow: hidden;
     box-shadow: var(--shadow-card);
     display: flex;
     flex-direction: column;
-    height: 380px;
+    height: calc(100vh - 440px);
+    min-height: 400px;
 }
 
+/* 欢迎提示 */
+.welcome-hint {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 16px;
+    text-align: center;
+}
+
+.welcome-icon {
+    width: 56px;
+    height: 56px;
+    background: rgba(217, 119, 87, 0.1);
+    border-radius: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.welcome-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+
+.welcome-sub {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    max-width: 280px;
+}
+
+/* 消息列表 */
 .chat-messages {
     flex: 1;
-    padding: 20px;
-    overflow-y: auto;
-    padding-bottom: 10px;
-    min-height: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
 .message {
     display: flex;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+    align-items: flex-end;
 }
 
-.message.user-message {
-    flex-direction: row-reverse;
+/* AI消息 - 靠左 */
+.bot-message {
+    justify-content: flex-start;
 }
 
-.message-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.bot-avatar {
-    background: rgba(217, 119, 87, 0.1);
-}
-
-.user-avatar {
-    background: rgba(91, 143, 249, 0.1);
+/* 用户消息 - 靠右 */
+.user-message {
+    justify-content: flex-end;
 }
 
 .message-content {
-    max-width: 75%;
-    padding: 12px 16px;
-    border-radius: 16px;
+    max-width: 78%;
+    padding: 10px 16px;
+    border-radius: 18px;
     display: flex;
     flex-direction: column;
 }
 
 .bot-message .message-content {
-    background: rgba(245, 240, 235, 0.8);
-    margin-left: 12px;
-    border-bottom-left-radius: 4px;
+    background: rgba(245, 240, 235, 0.98);
 }
 
 .user-message .message-content {
-    background: linear-gradient(135deg, var(--accent-orange) 0%, var(--accent-orange-dark) 100%);
-    margin-right: 12px;
-    border-bottom-right-radius: 4px;
+    background: linear-gradient(135deg, var(--accent-orange) 0%, #c96b4b 100%);
+    align-items: flex-end;
 }
 
 .message-text {
     font-size: 14px;
     color: var(--text-primary);
-    line-height: 1.6;
-    letter-spacing: 0.5px;
+    line-height: 1.5;
+    letter-spacing: 0.3px;
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 
 .user-message .message-text {
     color: #fff;
 }
 
-/* 加载动画 */
-.message-content.loading {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    padding: 14px 18px;
+/* 时间戳 */
+.message-time {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    opacity: 0.7;
 }
 
-.loading-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent-orange);
-    animation: loadingPulse 1.4s ease-in-out infinite;
-}
-
-.loading-dot:nth-child(2) {
-    animation-delay: 0.2s;
-}
-
-.loading-dot:nth-child(3) {
-    animation-delay: 0.4s;
-}
-
-@keyframes loadingPulse {
-    0%, 80%, 100% {
-        opacity: 0.3;
-        transform: scale(0.8);
-    }
-    40% {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-/* 省略号加载动画 */
-.typing-dots {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px 0;
-}
-
-.typing-dot {
-    font-size: 18px;
-    font-weight: bold;
-    color: var(--accent-orange);
-    animation: typingBounce 1.4s ease-in-out infinite;
-}
-
-.typing-dot:nth-child(2) {
-    animation-delay: 0.2s;
-}
-
-.typing-dot:nth-child(3) {
-    animation-delay: 0.4s;
-}
-
-@keyframes typingBounce {
-    0%, 60%, 100% {
-        opacity: 0.3;
-        transform: translateY(0);
-    }
-    30% {
-        opacity: 1;
-        transform: translateY(-4px);
-    }
+.user-message .message-time {
+    color: rgba(255, 255, 255, 0.7);
 }
 
 /* ========== 输入区域 ========== */
 .input-section {
-    padding: 12px 16px;
+    padding: 10px 12px;
     background: #fff;
     border-top: 1px solid var(--border-light);
+    flex-shrink: 0;
 }
 
 .input-wrapper {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
 }
 
 .chat-input {
     flex: 1;
-    height: 44px;
+    height: 38px;
     background: var(--bg-page);
-    border-radius: 22px;
-    padding: 0 20px;
-    font-size: 14px;
+    border-radius: 19px;
+    padding: 0 14px;
+    font-size: 13px;
     color: var(--text-primary);
-    letter-spacing: 0.5px;
 }
 
 .chat-input::placeholder {
@@ -606,33 +663,33 @@ page {
 
 /* 清空按钮 */
 .clear-btn {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.08);
+    background: rgba(0, 0, 0, 0.06);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: all 0.2s ease;
 }
 
 .clear-btn:active {
-    background: rgba(0, 0, 0, 0.15);
+    background: rgba(0, 0, 0, 0.12);
     transform: scale(0.9);
 }
 
 .send-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 22px;
-    background: linear-gradient(135deg, var(--accent-orange) 0%, var(--accent-orange-dark) 100%);
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    background: linear-gradient(135deg, var(--accent-orange) 0%, #c96b4b 100%);
     display: flex;
     align-items: center;
     justify-content: center;
     border: none;
-    box-shadow: 0 4px 12px rgba(217, 119, 87, 0.3);
+    box-shadow: 0 2px 6px rgba(217, 119, 87, 0.3);
     transition: all 0.2s ease;
+    padding: 0;
 }
 
 .send-btn:disabled {

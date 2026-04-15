@@ -3,17 +3,32 @@
 直接使用 HTTP API 调用，不依赖 baidu-aip SDK
 
 文档：https://cloud.baidu.com/doc/FACE/index.html
+
+配置说明：
+- 方式1：设置环境变量 BAIDU_API_KEY 和 BAIDU_SECRET_KEY
+- 方式2：在 .env 文件中配置 BAIDU_API_KEY 和 BAIDU_SECRET_KEY
+- 方式3：使用下方硬编码的默认值（仅供测试）
 """
 
 import base64
 import requests
 from typing import Dict, Any
 import time
+import os
+
+# 尝试加载 .env 文件
+try:
+    from dotenv import load_dotenv
+    env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
+    load_dotenv(env_path)
+except ImportError:
+    pass
 
 # ============ 百度 AI 配置 ============
+# 优先从环境变量读取，其次使用默认值
 BAIDU_CONFIG = {
-    'api_key': 'gZMckn3TSnrrxU7k4PrGw9OW',
-    'secret_key': 'kKelwEH46MJSBFtav7t3hIpSqCzrgmJZ'
+    'api_key': os.environ.get('BAIDU_API_KEY', 'gZMckn3TSnrrxU7k4PrGw9OW'),
+    'secret_key': os.environ.get('BAIDU_SECRET_KEY', 'kKelwEH46MJSBFtav7t3hIpSqCzrgmJZ')
 }
 
 # 人脸匹配阈值（0-100）

@@ -303,19 +303,32 @@ def detect_helmet_from_base64(base64_str: str) -> Dict:
     Returns:
         检测结果字典
     """
-    from .face_service import image_from_base64
+    import cv2
+    import numpy as np
+    from PIL import Image
+    import io
 
-    image = image_from_base64(base64_str)
-    if image is None:
+    try:
+        # 清理 Base64 字符串（移除前缀等）
+        if ',' in base64_str:
+            base64_str = base64_str.split(',')[1]
+
+        # 解码 Base64 为图片
+        image_bytes = base64.b64decode(base64_str)
+        image = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+
+        # 转换为 numpy 数组 (RGB 格式)
+        image = np.array(image)
+
+        return detect_helmet(image)
+    except Exception as e:
         return {
             "success": False,
             "has_person": False,
             "has_helmet": None,
             "confidence": 0.0,
-            "message": "图片解码失败"
+            "message": f"图片解码失败: {str(e)}"
         }
-
-    return detect_helmet(image)
 
 
 # ========== 模型下载说明 ==========
