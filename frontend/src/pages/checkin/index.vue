@@ -9,9 +9,14 @@
 
         <!-- 位置区域 -->
         <view class="location-section">
+            <!-- 定位状态栏 -->
+            <view class="location-status-bar" v-if="locationStatus !== 'idle'">
+                <view class="status-dot" :class="locationStatus"></view>
+                <text class="status-text">{{ locationStatusText }}</text>
+            </view>
             <!-- 重试按钮 -->
             <text class="retry-btn" v-if="!longitude || !latitude" @click="getLocation">点击获取位置</text>
-            <!-- 地图容器 - 使用小程序原生map组件 -->
+            <!-- 地图容器 -->
             <view class="map-container" v-if="longitude && latitude">
                 <!-- #ifdef MP-WEIXIN -->
                 <map
@@ -25,8 +30,14 @@
                     :enable-zoom="true"
                     :enable-scroll="true"
                     :markers="markers"
+                    :circles="circles"
                     @regionchange="onMapRegionChange"
                 ></map>
+                <!-- 中心脉冲标点 - 固定在地图中心 -->
+                <view class="center-marker" :class="{ 'locating': locationStatus === 'locating' }">
+                    <view class="marker-dot"></view>
+                    <view class="marker-pulse"></view>
+                </view>
                 <!-- #endif -->
                 <!-- #ifndef MP-WEIXIN -->
                 <div id="locationMap" class="map"></div>
@@ -34,6 +45,11 @@
                 <!-- 重新定位按钮 -->
                 <view class="relocate-btn" @click="relocate">
                     <Icon name="rotate-ccw" :size="20" color="#D97757" />
+                </view>
+                <!-- 位置信息 -->
+                <view class="location-info" v-if="address">
+                    <Icon name="map-pin" :size="14" color="#D97757" />
+                    <text class="location-text">{{ address }}</text>
                 </view>
             </view>
         </view>
@@ -146,6 +162,9 @@ export default {
             mapLatitude: null,        // 地图显示纬度（固定为定位时的位置）
             mapLongitude: null,       // 地图显示经度（固定为定位时的位置）
             markers: [],              // 地图标点
+            circles: [],              // 打卡范围圆圈
+            address: '',              // 地址名称
+            locationStatus: 'idle',   // 定位状态: idle/locating/success/error
             isLoading: false,         // 是否正在加载
             todayRecords: {           // 今日打卡记录
                 onTime: '',           // 上班打卡时间
@@ -157,10 +176,11 @@ export default {
             capturedImage: null,      // 拍摄的照片
             cameraContext: null,      // 相机上下文
             faceHint: '请将面部对准框内', // 提示文字
-            pendingCheckType: null   // 待打卡类型
+            pendingCheckType: null,  // 待打卡类型
+            checkinRadius: 200        // 打卡范围半径（米）
         }
     },
-    // 计算属性：根据打卡状态显示不同按钮文字
+    // 计算属性
     computed: {
         buttonText() {
             if (this.todayRecords.offTime) {
@@ -170,6 +190,15 @@ export default {
             } else {
                 return '上班打卡';
             }
+        },
+        locationStatusText() {
+            const statusMap = {
+                'idle': '等待定位',
+                'locating': '定位中...',
+                'success': '定位成功',
+                'error': '定位失败'
+            }
+            return statusMap[this.locationStatus] || '等待定位'
         }
     },
     methods: {
@@ -196,6 +225,7 @@ export default {
 
         // 重新定位
         relocate() {
+            this.locationStatus = 'locating';
             uni.showLoading({ title: '定位中...' });
             this.getLocation();
         },
@@ -203,34 +233,52 @@ export default {
         // 获取位置
         getLocation() {
             const that = this;
+            that.locationStatus = 'locating';
 
-            // 先尝试使用 uni.getLocation
             uni.getLocation({
                 type: 'gcj02',
                 success: (res) => {
                     console.log('uni 定位成功', res);
                     uni.hideLoading();
+
                     // 保存实际打卡位置
                     that.longitude = res.longitude;
                     that.latitude = res.latitude;
-                    // 固定地图显示位置（只在首次或刷新时更新）
                     that.mapLongitude = res.longitude;
                     that.mapLatitude = res.latitude;
-                    // 创建地图标点 - 固定在定位位置，不随地图移动
+
+                    // 创建地图标点 - 使用自定义橙色图标
                     that.markers = [{
                         id: 1,
                         latitude: res.latitude,
                         longitude: res.longitude,
-                        width: 30,
-                        height: 30,
+                        width: 32,
+                        height: 32,
+                        iconPath: '/static/images/icons/marker-orange.png',
                         title: '我的位置'
-                        // 不指定 iconPath，使用默认蓝色marker
                     }];
+
+                    // 创建打卡范围圆圈
+                    that.circles = [{
+                        latitude: res.latitude,
+                        longitude: res.longitude,
+                        color: '#D9775788',      // 橙色半透明填充
+                        fillColor: '#D9775733',  // 更淡的橙色填充
+                        radius: that.checkinRadius,  // 200米范围
+                        strokeWidth: 2
+                    }];
+
+                    // 获取地址信息（通过逆地理编码）
+                    that.reverseGeocode(res.latitude, res.longitude);
+
+                    // 定位成功
+                    that.locationStatus = 'success';
                 },
                 fail: (err) => {
                     console.log('uni 定位失败', err);
                     uni.hideLoading();
-                    // 显示错误提示
+                    that.locationStatus = 'error';
+
                     let errorMsg = '获取位置失败';
                     if (err.errMsg) {
                         if (err.errMsg.includes('auth deny')) {
@@ -242,6 +290,30 @@ export default {
                         }
                     }
                     uni.showToast({ title: errorMsg, icon: 'none', duration: 2000 });
+                }
+            });
+        },
+
+        // 逆地理编码 - 将经纬度转换为地址
+        reverseGeocode(latitude, longitude) {
+            // 使用高德地图 Web API 进行逆地理编码
+            const key = 'api3e37756666c3fb37e82d14bd107f4733'; // 从 .env 获取
+            const url = `https://restapi.amap.com/v3/geocode/regeo?key=${key}&location=${longitude},${latitude}&extensions=base`;
+
+            uni.request({
+                url: url,
+                success: (res) => {
+                    console.log('逆地理编码结果:', res);
+                    if (res.data && res.data.status === '1' && res.data.regeocode) {
+                        const addressComponent = res.data.regeocode.addressComponent;
+                        const formattedAddress = res.data.regeocode.formatted_address;
+                        // 简化地址显示
+                        that.address = addressComponent.district || addressComponent.city || formattedAddress;
+                    }
+                },
+                fail: (err) => {
+                    console.log('逆地理编码失败', err);
+                    that.address = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
                 }
             });
         },
@@ -779,6 +851,135 @@ page {
 .relocate-btn:active {
     transform: scale(0.94);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* ========== 定位状态栏 ========== */
+.location-status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: rgba(217, 119, 87, 0.06);
+    border-radius: 8px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.status-dot.locating {
+    background: var(--accent-orange);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+.status-dot.success {
+    background: var(--success);
+}
+
+.status-dot.error {
+    background: var(--danger);
+}
+
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.2); }
+}
+
+.status-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+    letter-spacing: 1px;
+}
+
+/* ========== 中心脉冲标点 ========== */
+.center-marker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -100%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.marker-dot {
+    width: 16px;
+    height: 16px;
+    background: var(--accent-orange);
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(217, 119, 87, 0.5);
+    z-index: 2;
+}
+
+.marker-pulse {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 10px;
+    background: rgba(217, 119, 87, 0.25);
+    border-radius: 50%;
+    margin-top: 4px;
+    z-index: 1;
+}
+
+/* 定位中脉冲动画 */
+.center-marker.locating .marker-dot {
+    animation: marker-locating 1s ease-in-out infinite;
+}
+
+.center-marker.locating .marker-pulse {
+    animation: pulse-expand 1.5s ease-out infinite;
+}
+
+@keyframes marker-locating {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+}
+
+@keyframes pulse-expand {
+    0% {
+        width: 30px;
+        height: 8px;
+        opacity: 0.8;
+    }
+    100% {
+        width: 60px;
+        height: 16px;
+        opacity: 0;
+    }
+}
+
+/* ========== 位置信息 ========== */
+.location-info {
+    position: absolute;
+    bottom: 60px;
+    left: 12px;
+    right: 60px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.location-text {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ========== 打卡按钮区域 ========== */
