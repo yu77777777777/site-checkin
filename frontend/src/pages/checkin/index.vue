@@ -25,7 +25,7 @@
                     :latitude="mapLatitude"
                     :longitude="mapLongitude"
                     :scale="15"
-                    :show-location="false"
+                    :show-location="true"
                     :enable-overlooking="false"
                     :enable-zoom="true"
                     :enable-scroll="true"
@@ -33,11 +33,6 @@
                     :circles="circles"
                     @regionchange="onMapRegionChange"
                 ></map>
-                <!-- 中心脉冲标点 - 固定在地图中心 -->
-                <view class="center-marker" :class="{ 'locating': locationStatus === 'locating' }">
-                    <view class="marker-dot"></view>
-                    <view class="marker-pulse"></view>
-                </view>
                 <!-- #endif -->
                 <!-- #ifndef MP-WEIXIN -->
                 <div id="locationMap" class="map"></div>
@@ -893,69 +888,6 @@ page {
     font-size: 12px;
     color: var(--text-secondary);
     letter-spacing: 1px;
-}
-
-/* ========== 中心脉冲标点 ========== */
-.center-marker {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -100%);
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    pointer-events: none;
-}
-
-.marker-dot {
-    width: 16px;
-    height: 16px;
-    background: var(--accent-orange);
-    border: 3px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 2px 8px rgba(217, 119, 87, 0.5);
-    z-index: 2;
-}
-
-.marker-pulse {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 40px;
-    height: 10px;
-    background: rgba(217, 119, 87, 0.25);
-    border-radius: 50%;
-    margin-top: 4px;
-    z-index: 1;
-}
-
-/* 定位中脉冲动画 */
-.center-marker.locating .marker-dot {
-    animation: marker-locating 1s ease-in-out infinite;
-}
-
-.center-marker.locating .marker-pulse {
-    animation: pulse-expand 1.5s ease-out infinite;
-}
-
-@keyframes marker-locating {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.1); }
-}
-
-@keyframes pulse-expand {
-    0% {
-        width: 30px;
-        height: 8px;
-        opacity: 0.8;
-    }
-    100% {
-        width: 60px;
-        height: 16px;
-        opacity: 0;
-    }
 }
 
 /* ========== 位置信息 ========== */
