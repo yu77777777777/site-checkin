@@ -6,5 +6,6 @@ models 包的初始化文件
 from .user import User
 from .record import CheckInRecord
 from .violation import Violation
+from .settings import UserSettings
 
-__all__ = ["User", "CheckInRecord", "Violation"]
+__all__ = ["User", "CheckInRecord", "Violation", "UserSettings"]

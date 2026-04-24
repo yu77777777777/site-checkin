@@ -7,36 +7,28 @@
                 <text class="section-title">通知设置</text>
             </view>
             <view class="setting-list">
+                <!-- 上班提醒 - 下拉选择 -->
                 <view class="setting-item">
                     <view class="setting-info">
-                        <text class="setting-label">打卡提醒</text>
-                        <text class="setting-desc">上班/下班时间推送提醒</text>
+                        <text class="setting-label">上班提醒</text>
+                        <text class="setting-desc">提前 {{ reminderLabel }} 提醒打卡</text>
                     </view>
-                    <switch
-                        :checked="settings.checkinReminder"
-                        @change="(e) => { settings.checkinReminder = e.detail.value; onSettingChange('checkinReminder') }"
-                        color="#D97757"
-                    />
+                    <picker mode="selector" :value="reminderIndex" :range="reminderOptions" range-key="label" @change="onReminderChange">
+                        <view class="picker-value">
+                            <text>{{ reminderLabel }}</text>
+                            <Icon name="chevron-down" :size="16" color="#999" />
+                        </view>
+                    </picker>
                 </view>
-                <view class="setting-item">
+                <!-- AI安全提醒 -->
+                <view class="setting-item no-border">
                     <view class="setting-info">
-                        <text class="setting-label">AI 安全提醒</text>
-                        <text class="setting-desc">未戴安全帽等安全提醒</text>
+                        <text class="setting-label">AI安全提醒</text>
+                        <text class="setting-desc">安全帽未佩戴等安全提醒</text>
                     </view>
                     <switch
                         :checked="settings.aiReminder"
-                        @change="(e) => { settings.aiReminder = e.detail.value; onSettingChange('aiReminder') }"
-                        color="#D97757"
-                    />
-                </view>
-                <view class="setting-item no-border">
-                    <view class="setting-info">
-                        <text class="setting-label">考勤异常通知</text>
-                        <text class="setting-desc">迟到/早退时推送通知</text>
-                    </view>
-                    <switch
-                        :checked="settings.attendanceAlert"
-                        @change="(e) => { settings.attendanceAlert = e.detail.value; onSettingChange('attendanceAlert') }"
+                        @change="(e) => { settings.aiReminder = e.detail.value; onSettingChange('aiReminder', e.detail.value) }"
                         color="#D97757"
                     />
                 </view>
@@ -50,27 +42,43 @@
                 <text class="section-title">通用设置</text>
             </view>
             <view class="setting-list">
+                <!-- 自动定位 -->
                 <view class="setting-item">
-                    <view class="setting-info">
-                        <text class="setting-label">深色模式</text>
-                        <text class="setting-desc">跟随系统设置</text>
-                    </view>
-                    <switch
-                        :checked="settings.darkMode"
-                        @change="(e) => { settings.darkMode = e.detail.value; onSettingChange('darkMode') }"
-                        color="#D97757"
-                    />
-                </view>
-                <view class="setting-item no-border">
                     <view class="setting-info">
                         <text class="setting-label">自动定位</text>
                         <text class="setting-desc">打卡时自动获取位置</text>
                     </view>
                     <switch
                         :checked="settings.autoLocation"
-                        @change="(e) => { settings.autoLocation = e.detail.value; onSettingChange('autoLocation') }"
+                        @change="(e) => { settings.autoLocation = e.detail.value; onLocalSettingChange('autoLocation', e.detail.value) }"
                         color="#D97757"
                     />
+                </view>
+                <!-- 紧急联系人姓名 -->
+                <view class="setting-item">
+                    <view class="setting-info">
+                        <text class="setting-label">紧急联系人</text>
+                        <input
+                            class="setting-input"
+                            v-model="settings.emergencyContactName"
+                            placeholder="姓名"
+                            @blur="onSettingChange('emergencyContactName', settings.emergencyContactName)"
+                        />
+                    </view>
+                </view>
+                <!-- 紧急联系人电话 -->
+                <view class="setting-item no-border">
+                    <view class="setting-info">
+                        <text class="setting-label">紧急联系电话</text>
+                        <input
+                            class="setting-input"
+                            v-model="settings.emergencyContactPhone"
+                            placeholder="手机号"
+                            type="number"
+                            maxlength="11"
+                            @blur="onSettingChange('emergencyContactPhone', settings.emergencyContactPhone)"
+                        />
+                    </view>
                 </view>
             </view>
         </view>
@@ -85,7 +93,7 @@
                 <view class="setting-item" @click="checkUpdate">
                     <view class="setting-info">
                         <text class="setting-label">检查更新</text>
-                        <text class="setting-desc">当前版本 v1.0.0</text>
+                        <text class="setting-desc">当前版本 v{{ currentVersion }}</text>
                     </view>
                     <Icon name="chevron-right" :size="18" />
                 </view>
@@ -108,7 +116,7 @@
 
 <script>
 import Icon from '@/components/Icon.vue'
-import { getSettings, updateSettings, logout } from '@/api/request.js'
+import { getSettings, updateSettings, getAppVersion } from '@/api/request.js'
 
 export default {
     components: {
@@ -117,18 +125,38 @@ export default {
     data() {
         return {
             settings: {
-                checkinReminder: true,
+                checkinReminderMinutes: 15,
                 aiReminder: true,
-                attendanceAlert: true,
-                darkMode: false,
+                emergencyContactName: '',
+                emergencyContactPhone: '',
                 autoLocation: true
             },
-            cacheSize: '0 KB',
-            settingsChanged: false
+            // 提醒时间选项
+            reminderOptions: [
+                { label: '5分钟', value: 5 },
+                { label: '10分钟', value: 10 },
+                { label: '15分钟', value: 15 },
+                { label: '30分钟', value: 30 }
+            ],
+            currentVersion: '1.0.0',
+            cacheSize: '0 KB'
+        }
+    },
+    computed: {
+        reminderIndex() {
+            const index = this.reminderOptions.findIndex(
+                item => item.value === this.settings.checkinReminderMinutes
+            )
+            return index >= 0 ? index : 2 // 默认15分钟
+        },
+        reminderLabel() {
+            const option = this.reminderOptions[this.reminderIndex]
+            return option ? option.label : '15分钟'
         }
     },
     onLoad() {
         this.loadSettings()
+        this.loadVersion()
         this.calculateCache()
     },
     methods: {
@@ -137,14 +165,21 @@ export default {
             try {
                 const res = await getSettings()
                 this.settings = {
-                    checkinReminder: res.checkinReminder ?? true,
+                    checkinReminderMinutes: res.checkinReminderMinutes ?? 15,
                     aiReminder: res.aiReminder ?? true,
-                    attendanceAlert: res.attendanceAlert ?? true,
-                    darkMode: res.darkMode ?? false,
-                    autoLocation: res.autoLocation ?? true
+                    emergencyContactName: res.emergencyContactName ?? '',
+                    emergencyContactPhone: res.emergencyContactPhone ?? '',
+                    autoLocation: uni.getStorageSync('appSettings')?.autoLocation ?? true
                 }
-                uni.setStorageSync('appSettings', this.settings)
+                // 保存到本地
+                uni.setStorageSync('appSettings', {
+                    checkinReminderMinutes: this.settings.checkinReminderMinutes,
+                    aiReminder: this.settings.aiReminder,
+                    autoLocation: this.settings.autoLocation
+                })
             } catch (e) {
+                console.error('加载设置失败:', e)
+                // 从本地存储加载
                 const savedSettings = uni.getStorageSync('appSettings')
                 if (savedSettings) {
                     this.settings = { ...this.settings, ...savedSettings }
@@ -152,34 +187,41 @@ export default {
             }
         },
 
-        // 保存设置到后端
-        async saveSettings() {
-            if (!this.settingsChanged) return
-            this.settingsChanged = false
+        // 加载版本信息
+        async loadVersion() {
             try {
-                await updateSettings(this.settings)
-                uni.setStorageSync('appSettings', this.settings)
+                const res = await getAppVersion()
+                this.currentVersion = res.version || '1.0.0'
             } catch (e) {
-                console.error('保存设置失败:', e)
+                console.error('获取版本失败:', e)
             }
         },
 
-        // 设置变更处理
-        onSettingChange(key) {
-            // 暗黑模式特殊处理
-            if (key === 'darkMode') {
-                const app = getApp()
-                app.toggleDarkMode(this.settings.darkMode)
-            }
+        // 提醒时间变化
+        onReminderChange(e) {
+            const index = e.detail.value
+            const option = this.reminderOptions[index]
+            this.settings.checkinReminderMinutes = option.value
+            this.onSettingChange('checkinReminderMinutes', option.value)
+        },
 
-            // 保存到后端（静默失败，不打扰用户）
-            updateSettings({ [key]: this.settings[key] }).catch(e => {
-                console.error('保存设置失败:', e)
-                // 仅在非暗黑模式切换时提示
-                if (key !== 'darkMode') {
-                    uni.showToast({ title: '保存失败', icon: 'none' })
-                }
-            })
+        // 后端设置变更（云同步）
+        async onSettingChange(key, value) {
+            try {
+                await updateSettings({ [key]: value })
+                // 更新本地存储
+                const local = uni.getStorageSync('appSettings') || {}
+                uni.setStorageSync('appSettings', { ...local, [key]: value })
+            } catch (e) {
+                console.error('保存设置失败:', e.message || e)
+                uni.showToast({ title: '保存失败: ' + (e.message || '未知错误'), icon: 'none', duration: 2000 })
+            }
+        },
+
+        // 本地设置变更（不同步到后端）
+        onLocalSettingChange(key, value) {
+            const local = uni.getStorageSync('appSettings') || {}
+            uni.setStorageSync('appSettings', { ...local, [key]: value })
         },
 
         // 计算缓存大小
@@ -201,11 +243,28 @@ export default {
         },
 
         // 检查更新
-        checkUpdate() {
-            uni.showToast({
-                title: '已是最新版本',
-                icon: 'success'
-            })
+        async checkUpdate() {
+            try {
+                const res = await getAppVersion()
+                const latestVersion = res.version || '1.0.0'
+                if (latestVersion !== this.currentVersion) {
+                    uni.showModal({
+                        title: '发现新版本',
+                        content: `最新版本：${latestVersion}`,
+                        showCancel: false
+                    })
+                } else {
+                    uni.showToast({
+                        title: '已是最新版本',
+                        icon: 'success'
+                    })
+                }
+            } catch (e) {
+                uni.showToast({
+                    title: '检查更新失败',
+                    icon: 'none'
+                })
+            }
         },
 
         // 清除缓存
@@ -221,7 +280,9 @@ export default {
                             title: '缓存已清除',
                             icon: 'success'
                         })
-                        this.loadSettings()
+                        setTimeout(() => {
+                            uni.reLaunch({ url: '/pages/login/index' })
+                        }, 1500)
                     }
                 }
             })
@@ -234,33 +295,20 @@ export default {
                 content: '确定要退出登录吗？',
                 success: async (res) => {
                     if (res.confirm) {
-                        try {
-                            await logout()
-                        } catch (e) {
-                            // API失败也继续退出
-                        }
                         uni.removeStorageSync('token')
                         uni.removeStorageSync('userInfo')
-
-                        // 通知全局用户已退出登录
                         uni.$emit('user-logout')
-
                         uni.showToast({
                             title: '已退出登录',
                             icon: 'success'
                         })
                         setTimeout(() => {
-                            uni.reLaunch({
-                                url: '/pages/login/index'
-                            })
+                            uni.reLaunch({ url: '/pages/login/index' })
                         }, 1500)
                     }
                 }
             })
         }
-    },
-    onUnload() {
-        this.saveSettings()
     }
 }
 </script>
@@ -278,21 +326,6 @@ page {
     --danger: #e74c3c;
     --border-light: #f0f0f0;
     --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
-}
-
-/* 暗黑模式 */
-html.dark-mode page {
-    --bg-page: #1a1a1a;
-    --bg-card: #2a2a2a;
-    --accent-orange: #E88B6A;
-    --accent-blue: #6B9AFF;
-    --text-primary: #f0f0f0;
-    --text-secondary: #b0b0b0;
-    --text-muted: #707070;
-    --success: #6bc441;
-    --danger: #f75c4c;
-    --border-light: #3a3a3a;
-    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 .container {
@@ -362,6 +395,24 @@ html.dark-mode page {
     font-size: 12px;
     color: var(--text-muted);
     letter-spacing: 0.5px;
+}
+
+/* picker */
+.picker-value {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--accent-orange);
+}
+
+/* 输入框 */
+.setting-input {
+    font-size: 14px;
+    color: var(--text-primary);
+    margin-top: 4px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border-light);
 }
 
 /* 退出按钮 */

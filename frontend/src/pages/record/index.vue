@@ -23,20 +23,51 @@
             </view>
         </view>
 
-        <!-- 工时柱状图 -->
+        <!-- 工时柱状图 - 小程序用自定义CSS图表 -->
         <view class="chart-section">
             <text class="chart-title">每日工时</text>
+            <!-- #ifdef MP-WEIXIN -->
+            <view class="simple-bar-chart">
+                <view class="bar-item" v-for="(item, index) in workHoursData.dailyHours" :key="index">
+                    <text class="bar-label">{{ item.day }}日</text>
+                    <view class="bar-track">
+                        <view class="bar-fill" :style="{ width: (item.work_hours / maxWorkHours * 100) + '%' }"></view>
+                    </view>
+                    <text class="bar-value">{{ item.work_hours }}h</text>
+                </view>
+            </view>
+            <!-- #endif -->
+            <!-- #ifndef MP-WEIXIN -->
             <view class="chart-container">
                 <div id="workHoursChart" class="chart"></div>
             </view>
+            <!-- #endif -->
         </view>
 
-        <!-- 出勤饼图 -->
+        <!-- 出勤统计 - 小程序用卡片展示 -->
         <view class="chart-section">
             <text class="chart-title">出勤统计</text>
+            <!-- #ifdef MP-WEIXIN -->
+            <view class="stats-cards">
+                <view class="stats-card normal">
+                    <text class="stats-card-num">{{ stats.normalDays }}</text>
+                    <text class="stats-card-label">正常</text>
+                </view>
+                <view class="stats-card late">
+                    <text class="stats-card-num">{{ stats.lateDays }}</text>
+                    <text class="stats-card-label">迟到</text>
+                </view>
+                <view class="stats-card early">
+                    <text class="stats-card-num">{{ stats.earlyLeaveDays }}</text>
+                    <text class="stats-card-label">早退</text>
+                </view>
+            </view>
+            <!-- #endif -->
+            <!-- #ifndef MP-WEIXIN -->
             <view class="chart-container">
                 <div id="attendanceChart" class="chart"></div>
             </view>
+            <!-- #endif -->
         </view>
 
         <!-- 加载中提示 -->
@@ -104,8 +135,19 @@ export default {
                 totalHours: 0
             },
             recordList: [],         // 打卡记录列表
-            workHoursChart: null,   // 工时图表实例
-            attendanceChart: null   // 出勤图表实例
+            workHoursChart: null,   // 工时图表实例 (H5用)
+            attendanceChart: null   // 出勤图表实例 (H5用)
+        }
+    },
+
+    computed: {
+        // 计算最大工时用于柱状图比例
+        maxWorkHours() {
+            if (!this.workHoursData.dailyHours || this.workHoursData.dailyHours.length === 0) {
+                return 12; // 默认最大12小时
+            }
+            const max = Math.max(...this.workHoursData.dailyHours.map(item => item.work_hours || 0));
+            return max > 0 ? max : 12;
         }
     },
 
@@ -178,11 +220,13 @@ export default {
                 // 处理记录数据
                 this.recordList = this.processRecords(recordsRes);
 
-                // 初始化图表
+                // 初始化图表 - 仅H5环境，微信小程序使用CSS图表
+                // #ifdef H5
                 this.$nextTick(() => {
                     this.initWorkHoursChart();
                     this.initAttendanceChart();
                 });
+                // #endif
 
             } catch (error) {
                 console.error('加载记录失败', error);
@@ -556,6 +600,90 @@ page {
 .chart {
     width: 100%;
     height: 200px;
+}
+
+/* ========== 小程序简单柱状图 ========== */
+.simple-bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bar-label {
+    width: 35px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: right;
+}
+
+.bar-track {
+    flex: 1;
+    height: 16px;
+    background: #f0f0f0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-orange), var(--accent-orange-light));
+    border-radius: 8px;
+    transition: width 0.3s ease;
+    min-width: 4px;
+}
+
+.bar-value {
+    width: 35px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* ========== 小程序统计卡片 ========== */
+.stats-cards {
+    display: flex;
+    justify-content: space-around;
+    gap: 12px;
+}
+
+.stats-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 8px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.02);
+}
+
+.stats-card-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+
+.stats-card-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+}
+
+.stats-card.normal .stats-card-num {
+    color: #52c41a;
+}
+
+.stats-card.late .stats-card-num {
+    color: #faad14;
+}
+
+.stats-card.early .stats-card-num {
+    color: #f5222d;
 }
 
 /* ========== 加载提示 ========== */

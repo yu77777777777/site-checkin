@@ -16,7 +16,12 @@
         <template v-else>
             <!-- 用户信息区域 -->
             <view class="user-section">
-                <image class="avatar" src="/static/images/logo.png" mode="aspectFill"></image>
+                <view class="avatar-wrapper">
+                    <image v-if="userInfo.avatar" class="avatar" :src="userInfo.avatar" mode="aspectFill"></image>
+                    <view v-else class="avatar avatar-initials" :style="{ background: avatarColor }">
+                        <text class="avatar-initials-text">{{ initials }}</text>
+                    </view>
+                </view>
                 <view class="user-info">
                     <text class="username">{{ userInfo.name || '未设置姓名' }}</text>
                     <text class="user-phone">手机：{{ userInfo.phone || '--' }}</text>
@@ -133,7 +138,7 @@
 
 <script>
 // 导入API方法
-import { getStats, getFaceStatus, getTodayRecords } from '@/api/request.js'
+import { getStats, getFaceStatus, getTodayRecords, getUserInfo } from '@/api/request.js'
 // 导入图标组件
 import Icon from '@/components/Icon.vue'
 
@@ -151,7 +156,8 @@ export default {
                 phone: '',
                 name: '',
                 employee_id: '',
-                project_name: ''
+                project_name: '',
+                avatar: ''
             },
             // 工时统计
             workStats: {
@@ -166,6 +172,25 @@ export default {
             todayDate: '',
             todayOnTime: '',
             todayOffTime: ''
+        }
+    },
+    computed: {
+        initials() {
+            const name = this.userInfo.name || ''
+            if (!name) return '?'
+            if (name.length >= 2) {
+                return name.slice(0, 2).toUpperCase()
+            }
+            return name.slice(0, 1).toUpperCase()
+        },
+        avatarColor() {
+            const name = this.userInfo.name || 'default'
+            let hash = 0
+            for (let i = 0; i < name.length; i++) {
+                hash = name.charCodeAt(i) + ((hash << 5) - hash)
+            }
+            const colors = ['#D97757', '#5B8FF9', '#667EEA', '#52c41a', '#FAAD14', '#F5222D', '#722ED1']
+            return colors[Math.abs(hash) % colors.length]
         }
     },
 
@@ -239,11 +264,24 @@ export default {
         goToLogin() {
             uni.navigateTo({ url: '/pages/login/index' });
         },
-        // 加载用户信息（从本地存储）
-        loadUserInfo() {
-            const userInfo = uni.getStorageSync('userInfo');
-            if (userInfo) {
-                this.userInfo = userInfo;
+        // 加载用户信息（优先从后端获取，再使用本地缓存）
+        async loadUserInfo() {
+            // 先从本地存储获取
+            const localUserInfo = uni.getStorageSync('userInfo')
+            if (localUserInfo) {
+                this.userInfo = { ...this.userInfo, ...localUserInfo }
+            }
+
+            // 再从后端获取最新数据
+            try {
+                const res = await getUserInfo()
+                if (res) {
+                    this.userInfo = { ...this.userInfo, ...res }
+                    // 更新本地存储
+                    uni.setStorageSync('userInfo', res)
+                }
+            } catch (e) {
+                console.error('获取用户信息失败', e)
             }
         },
 
@@ -255,7 +293,13 @@ export default {
                 const month = now.getMonth() + 1;
 
                 const res = await getStats(year, month);
-                this.workStats = res;
+                // 映射后端字段名到前端
+                this.workStats = {
+                    totalDays: res.total_days || 0,
+                    normalDays: res.normal_days || 0,
+                    lateDays: res.late_days || 0,
+                    earlyLeaveDays: res.early_leave_days || 0
+                };
 
             } catch (error) {
                 console.error('加载统计失败', error);
@@ -493,14 +537,30 @@ page {
     opacity: 0.6;
 }
 
+.avatar-wrapper {
+    margin-right: 18px;
+}
+
 .avatar {
     width: 72px;
     height: 72px;
     border-radius: 20px;
-    margin-right: 18px;
     background-color: #f5f5f5;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     border: 3px solid rgba(255, 255, 255, 0.8);
+}
+
+.avatar-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.avatar-initials-text {
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
 }
 
 .user-info {

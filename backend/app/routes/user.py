@@ -4,7 +4,7 @@
 """
 
 import os
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Header, status, Request
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
@@ -22,6 +22,7 @@ except ImportError:
 
 from ..database import get_db
 from ..models.user import User
+from ..models.settings import UserSettings
 
 # 创建路由器
 router = APIRouter()
@@ -69,6 +70,14 @@ class LoginResponse(BaseModel):
     user: UserResponse
 
 
+class UpdateUserRequest(BaseModel):
+    """更新用户信息请求"""
+    name: Optional[str] = None
+    employee_id: Optional[str] = None
+    project_name: Optional[str] = None
+    avatar: Optional[str] = None
+
+
 # ========== 工具函数 ==========
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -93,14 +102,38 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def get_current_user(token: str = None, db: Session = Depends(get_db)) -> User:
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     """获取当前登录用户"""
-    # 简化版：这里我们直接返回模拟用户
-    # 实际项目需要从header中获取token并验证
-    user = db.query(User).first()
-    if not user:
+    authorization = request.headers.get("authorization")
+    print(f"[DEBUG] get_current_user called, authorization={authorization}")
+    if not authorization:
         raise HTTPException(status_code=401, detail="未登录")
-    return user
+
+    # 解析 Bearer token
+    try:
+        if authorization.startswith('Bearer '):
+            token = authorization[7:]
+        else:
+            token = authorization
+
+        # 解析JWT token获取user_id
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("user_id")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="无效的token")
+
+        # 根据user_id查询用户
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="用户不存在")
+
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="token已过期")
+    except jwt.JWTClaimsError:
+        raise HTTPException(status_code=401, detail="无效的token")
+    except Exception:
+        raise HTTPException(status_code=401, detail="未登录")
 
 
 # ========== API 路由 ==========
@@ -158,38 +191,32 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/info", response_model=UserResponse)
-def get_user_info(db: Session = Depends(get_db)):
+def get_user_info(current_user: User = Depends(get_current_user)):
     """
     获取当前用户信息
-    实际项目需要从header中验证token
-    这里简化处理，返回第一个用户
     """
-    user = db.query(User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="未登录")
-    return user
+    return current_user
 
 
 @router.put("/update", response_model=UserResponse)
 def update_user_info(
-    name: Optional[str] = None,
-    employee_id: Optional[str] = None,
-    project_name: Optional[str] = None,
+    request: UpdateUserRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     更新用户信息
     """
-    user = db.query(User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="未登录")
+    user = current_user
 
-    if name:
-        user.name = name
-    if employee_id:
-        user.employee_id = employee_id
-    if project_name:
-        user.project_name = project_name
+    if request.name is not None:
+        user.name = request.name
+    if request.employee_id is not None:
+        user.employee_id = request.employee_id
+    if request.project_name is not None:
+        user.project_name = request.project_name
+    if request.avatar is not None:
+        user.avatar = request.avatar
 
     db.commit()
     db.refresh(user)
@@ -201,7 +228,8 @@ def update_user_info(
 from ..services.baidu_face_service import (
     is_baidu_face_available,
     detect_face,
-    register_face
+    register_face,
+    delete_face
 )
 
 
@@ -217,25 +245,21 @@ class FaceRegisterResponse(BaseModel):
 
 
 @router.post("/register-face", response_model=FaceRegisterResponse)
-def register_face_route(request: FaceRegisterRequest, db: Session = Depends(get_db)):
+def register_face_route(request: FaceRegisterRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     人脸录入
     - 接收 Base64 编码的人脸照片
     - 调用百度 AI 注册人脸
     - 存储 face_token 到用户表
     """
-    # 获取当前用户
-    user = db.query(User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="未登录")
+    user = current_user
 
     # 检查百度 AI 服务是否可用
     if not is_baidu_face_available():
-        # 降级模式：直接返回成功（用于测试）
-        user.face_registered = True
-        user.face_encoding = "test_mode_baidu"
-        db.commit()
-        return FaceRegisterResponse(success=True, message="人脸录入成功（百度 AI 未配置，测试模式）")
+        raise HTTPException(
+            status_code=503,
+            detail="百度 AI 服务暂时不可用，请联系管理员"
+        )
 
     # 去除 Base64 前缀（如果有）
     image_base64 = request.image
@@ -266,6 +290,10 @@ def register_face_route(request: FaceRegisterRequest, db: Session = Depends(get_
     # 使用手机号作为用户 ID（百度人脸库需要唯一标识）
     user_id = f"user_{user.id}_{user.phone}"
 
+    # 如果用户已经注册过人脸，先删除旧人脸（支持重复录入）
+    if user.face_registered and user.face_encoding:
+        delete_face(user_id)
+
     # 调用百度 AI 注册人脸
     register_result = register_face(user_id, image_base64)
 
@@ -284,15 +312,143 @@ def register_face_route(request: FaceRegisterRequest, db: Session = Depends(get_
 
 
 @router.get("/face-status")
-def get_face_status(db: Session = Depends(get_db)):
+def get_face_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     获取人脸录入状态
     """
-    user = db.query(User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="未登录")
-
     return {
-        "face_registered": user.face_registered or False,
+        "face_registered": current_user.face_registered or False,
         "baidu_face_available": is_baidu_face_available()
     }
+
+
+# ========== 头像上传相关 ==========
+
+class AvatarUploadRequest(BaseModel):
+    """头像上传请求"""
+    avatar: str  # Base64 编码的图片
+
+
+class AvatarUploadResponse(BaseModel):
+    """头像上传响应"""
+    success: bool
+    message: str
+    avatar: str  # 头像URL或Base64
+
+
+@router.post("/avatar", response_model=AvatarUploadResponse)
+def upload_avatar(request: AvatarUploadRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    上传用户头像
+    - 接收 Base64 编码的头像图片
+    - 存储到用户表
+    """
+    user = current_user
+
+    # 去除 Base64 前缀（如果有）
+    avatar_data = request.avatar
+    if ',' in avatar_data:
+        avatar_data = avatar_data.split(',')[1]
+
+    # 保存头像（这里直接存储Base64，实际生产环境可考虑存储文件）
+    user.avatar = f"data:image/jpeg;base64,{avatar_data}"
+    db.commit()
+
+    return AvatarUploadResponse(
+        success=True,
+        message="头像上传成功",
+        avatar=user.avatar
+    )
+
+
+# ========== 用户设置相关 ==========
+
+class SettingsResponse(BaseModel):
+    """用户设置响应"""
+    checkinReminderMinutes: int = 15
+    aiReminder: bool = True
+    emergencyContactName: Optional[str] = None
+    emergencyContactPhone: Optional[str] = None
+
+
+class SettingsUpdateRequest(BaseModel):
+    """更新设置请求"""
+    checkinReminderMinutes: Optional[int] = None
+    aiReminder: Optional[bool] = None
+    emergencyContactName: Optional[str] = None
+    emergencyContactPhone: Optional[str] = None
+
+
+def get_or_create_settings(user_id: int, db: Session) -> UserSettings:
+    """获取或创建设置记录"""
+    settings = db.query(UserSettings).filter(UserSettings.user_id == user_id).first()
+    if not settings:
+        settings = UserSettings(user_id=user_id)
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return settings
+
+
+@router.get("/settings", response_model=SettingsResponse)
+def get_settings(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    获取当前用户设置
+    """
+    settings = get_or_create_settings(current_user.id, db)
+
+    return SettingsResponse(
+        checkinReminderMinutes=settings.checkin_reminder_minutes,
+        aiReminder=settings.ai_reminder,
+        emergencyContactName=settings.emergency_contact_name,
+        emergencyContactPhone=settings.emergency_contact_phone
+    )
+
+
+@router.put("/settings", response_model=SettingsResponse)
+def update_settings(settings_data: SettingsUpdateRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    更新用户设置
+    """
+    settings = get_or_create_settings(current_user.id, db)
+
+    # 更新设置的字段
+    if settings_data.checkinReminderMinutes is not None:
+        settings.checkin_reminder_minutes = settings_data.checkinReminderMinutes
+    if settings_data.aiReminder is not None:
+        settings.ai_reminder = settings_data.aiReminder
+    if settings_data.emergencyContactName is not None:
+        settings.emergency_contact_name = settings_data.emergencyContactName
+    if settings_data.emergencyContactPhone is not None:
+        settings.emergency_contact_phone = settings_data.emergencyContactPhone
+
+    db.commit()
+    db.refresh(settings)
+
+    return SettingsResponse(
+        checkinReminderMinutes=settings.checkin_reminder_minutes,
+        aiReminder=settings.ai_reminder,
+        emergencyContactName=settings.emergency_contact_name,
+        emergencyContactPhone=settings.emergency_contact_phone
+    )
+
+
+# ========== App 相关 ==========
+
+class AppVersionResponse(BaseModel):
+    """App版本响应"""
+    version: str = "1.0.0"
+    updateUrl: str = ""
+    forceUpdate: bool = False
+
+
+@router.get("/version", response_model=AppVersionResponse)
+def get_app_version():
+    """
+    获取最新App版本信息
+    """
+    return AppVersionResponse(
+        version="1.0.0",
+        updateUrl="",
+        forceUpdate=False
+    )

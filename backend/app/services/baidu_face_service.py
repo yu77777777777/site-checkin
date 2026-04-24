@@ -255,3 +255,44 @@ def register_face(user_id: str, image_base64: str, group_id: str = 'default') ->
     except Exception as e:
         print(f"人脸注册失败：{e}")
         return {'success': False, 'face_token': '', 'message': f'注册失败：{str(e)}'}
+
+
+def delete_face(user_id: str, group_id: str = 'default') -> Dict[str, Any]:
+    """
+    删除用户人脸
+
+    Args:
+        user_id: 用户唯一标识（注册时使用的 user_id）
+        group_id: 用户组 ID
+
+    Returns:
+        {'success': bool, 'message': str}
+    """
+    try:
+        # 获取 Token
+        token = get_access_token()
+
+        # 调用 API
+        url = f"https://aip.baidubce.com/rest/2.0/face/v3/faceset/user/delete?access_token={token}"
+        headers = {'Content-Type': 'application/json'}
+        payload = {
+            'group_id': group_id,
+            'user_id': user_id
+        }
+
+        response = requests.post(url, headers=headers, json=payload)
+        result = response.json()
+
+        if result.get('error_code', 0) != 0:
+            error_code = result.get('error_code')
+            error_msg = result.get('error_msg', '未知错误')
+            # 216017 表示用户不存在（没有注册过人脸），这不算错误
+            if error_code == 216017:
+                return {'success': True, 'message': '该用户无人脸可删除'}
+            return {'success': False, 'message': f'删除失败：{error_msg}'}
+
+        return {'success': True, 'message': '删除成功'}
+
+    except Exception as e:
+        print(f"人脸删除失败：{e}")
+        return {'success': False, 'message': f'删除失败：{str(e)}'}

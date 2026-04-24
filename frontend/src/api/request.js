@@ -13,7 +13,7 @@
 var BASE_URL = '/api'
 // #endif
 // #ifndef H5
-var BASE_URL = 'http://localhost:8000/api'
+var BASE_URL = 'http://172.20.10.4:8000/api'
 // #endif
 
 /**
@@ -70,12 +70,19 @@ const request = (url, options = {}) => {
           safeResolve(res.data)
         } else if (res.statusCode === 401) {
           // 未登录或token过期
-          uni.removeStorageSync('token')
-          uni.removeStorageSync('userInfo')
-          uni.reLaunch({
-            url: '/pages/login/index'
-          })
-          safeReject(new Error('请先登录'))
+          // 如果是在登录页（url包含login），不跳转，避免死循环
+          const pages = getCurrentPages()
+          const currentPage = pages[pages.length - 1]
+          const isLoginPage = currentPage && currentPage.route && currentPage.route.includes('login')
+
+          if (!isLoginPage) {
+            uni.removeStorageSync('token')
+            uni.removeStorageSync('userInfo')
+            uni.reLaunch({
+              url: '/pages/login/index'
+            })
+          }
+          safeReject(new Error(res.data?.detail || '请先登录'))
         } else {
           // 其他错误
           safeReject(new Error(res.data?.detail || '请求失败'))
@@ -132,6 +139,17 @@ export const updateUserInfo = (data) => {
   return request('/user/update', {
     method: 'PUT',
     data
+  })
+}
+
+/**
+ * 上传头像
+ * @param {string} avatar - Base64 编码的头像图片
+ */
+export const uploadAvatar = (avatar) => {
+  return request('/user/avatar', {
+    method: 'POST',
+    data: { avatar }
   })
 }
 
@@ -242,38 +260,31 @@ export const getAiStatus = () => {
   return request('/ai/status')
 }
 
-// ========== 设置相关API（本地存储实现）==========
+// ========== 设置相关API ==========
 
 /**
- * 获取用户设置（从本地存储）
+ * 获取用户设置
  */
 export const getSettings = () => {
-  return new Promise((resolve) => {
-    const settings = uni.getStorageSync('appSettings')
-    if (settings) {
-      resolve(settings)
-    } else {
-      // 返回默认设置
-      resolve({
-        checkinReminder: true,
-        aiReminder: true,
-        attendanceAlert: true,
-        darkMode: false,
-        autoLocation: true
-      })
-    }
+  return request('/user/settings')
+}
+
+/**
+ * 更新用户设置
+ * @param {object} settings - 设置对象
+ */
+export const updateSettings = (settings) => {
+  return request('/user/settings', {
+    method: 'PUT',
+    data: settings
   })
 }
 
 /**
- * 更新用户设置（保存到本地存储）
- * @param {object} settings - 设置对象
+ * 获取App版本信息
  */
-export const updateSettings = (settings) => {
-  return new Promise((resolve) => {
-    uni.setStorageSync('appSettings', settings)
-    resolve({ success: true })
-  })
+export const getAppVersion = () => {
+  return request('/user/version')
 }
 
 /**

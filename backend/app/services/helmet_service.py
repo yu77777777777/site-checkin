@@ -58,13 +58,13 @@ COCO_CLASSES = {
     0: "person"
 }
 
-# 模型路径 - 使用 YOLOv5su 模型（兼容 ultralytics 8.3+）
+# 模型路径 - 使用专用安全帽检测模型
 # 模型位于项目根目录的 models 文件夹
 # 路径：backend/app/services -> backend/app -> backend -> project_root -> models
-MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "yolov5su.pt"))
+MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "best.pt"))
 
-# 备用模型
-DEFAULT_MODEL = "yolov5su.pt"
+# 备用模型（仅在专用模型加载失败时使用）
+DEFAULT_MODEL = "best.pt"
 
 
 def is_helmet_detection_available() -> bool:

@@ -64,7 +64,7 @@
 
 <script>
 import Icon from '@/components/Icon.vue'
-import { getUserInfo, updateUserInfo } from '@/api/request.js'
+import { getUserInfo, updateUserInfo, uploadAvatar } from '@/api/request.js'
 
 export default {
     components: {
@@ -114,19 +114,34 @@ export default {
         async loadUserInfo() {
             try {
                 const res = await getUserInfo()
-                this.userInfo = res
-                this.formData = {
-                    name: res.name || '',
-                    employee_id: res.employee_id || '',
-                    project_name: res.project_name || ''
+
+                // 获取本地存储的用户信息
+                const localUserInfo = uni.getStorageSync('userInfo') || {}
+
+                // 合并后端和本地数据，优先使用后端数据
+                this.userInfo = {
+                    ...localUserInfo,
+                    ...res
                 }
-                // 如果本地有头像也一并加载
-                const localUserInfo = uni.getStorageSync('userInfo')
-                if (localUserInfo) {
-                    this.userInfo = { ...this.userInfo, ...localUserInfo }
+
+                // formData 也使用同样的合并逻辑，确保显示已保存的数据
+                this.formData = {
+                    name: res.name || localUserInfo.name || '',
+                    employee_id: res.employee_id || localUserInfo.employee_id || '',
+                    project_name: res.project_name || localUserInfo.project_name || ''
                 }
             } catch (e) {
                 console.error('加载用户信息失败', e)
+                // 如果API调用失败，则从本地存储加载
+                const localUserInfo = uni.getStorageSync('userInfo')
+                if (localUserInfo) {
+                    this.userInfo = localUserInfo
+                    this.formData = {
+                        name: localUserInfo.name || '',
+                        employee_id: localUserInfo.employee_id || '',
+                        project_name: localUserInfo.project_name || ''
+                    }
+                }
             }
         },
 
@@ -166,11 +181,79 @@ export default {
             }
         },
 
-        // 更换头像（目前仅提示）
+        // 更换头像
         changeAvatar() {
-            uni.showToast({
-                title: '头像功能开发中',
-                icon: 'none'
+            // 选择图片
+            uni.chooseImage({
+                count: 1,
+                sizeType: ['compressed'], // 压缩图
+                sourceType: ['album', 'camera'], // 相册和相机
+                success: async (res) => {
+                    const tempFilePath = res.tempFilePaths[0]
+
+                    // 显示上传中提示
+                    uni.showLoading({ title: '上传中...' })
+
+                    try {
+                        // 读取图片为 Base64
+                        const base64 = await this.fileToBase64(tempFilePath)
+
+                        // 调用 API 上传头像
+                        const result = await uploadAvatar(base64)
+
+                        // 更新本地显示
+                        this.userInfo.avatar = result.avatar
+
+                        // 同时更新本地存储
+                        const localUserInfo = uni.getStorageSync('userInfo') || {}
+                        uni.setStorageSync('userInfo', {
+                            ...localUserInfo,
+                            avatar: result.avatar
+                        })
+
+                        // 通知个人页面刷新数据
+                        uni.$emit('profile-updated')
+
+                        uni.showToast({
+                            title: '头像更新成功',
+                            icon: 'success'
+                        })
+                    } catch (e) {
+                        console.error('头像上传失败', e)
+                        uni.showToast({
+                            title: e.message || '头像上传失败',
+                            icon: 'none'
+                        })
+                    } finally {
+                        uni.hideLoading()
+                    }
+                },
+                fail: (err) => {
+                    console.error('选择图片失败', err)
+                    // 用户取消选择不提示
+                    if (err.errMsg && !err.errMsg.includes('cancel')) {
+                        uni.showToast({
+                            title: '选择图片失败',
+                            icon: 'none'
+                        })
+                    }
+                }
+            })
+        },
+
+        // 文件转 Base64
+        fileToBase64(filePath) {
+            return new Promise((resolve, reject) => {
+                uni.getFileSystemManager().readFile({
+                    filePath: filePath,
+                    encoding: 'base64',
+                    success: (res) => {
+                        resolve(res.data)
+                    },
+                    fail: (err) => {
+                        reject(err)
+                    }
+                })
             })
         }
     }
@@ -191,22 +274,6 @@ page {
     --success: #52c41a;
     --border-light: #f0f0f0;
     --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
-}
-
-/* 暗黑模式 */
-html.dark-mode page {
-    --bg-page: #1a1a1a;
-    --bg-card: #2a2a2a;
-    --accent-orange: #E88B6A;
-    --accent-orange-light: #f09a78;
-    --accent-orange-dark: #d07a58;
-    --accent-blue: #6B9AFF;
-    --text-primary: #f0f0f0;
-    --text-secondary: #b0b0b0;
-    --text-muted: #707070;
-    --success: #6bc441;
-    --border-light: #3a3a3a;
-    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 .container {

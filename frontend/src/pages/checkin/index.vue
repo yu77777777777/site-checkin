@@ -11,9 +11,22 @@
         <view class="location-section">
             <!-- 重试按钮 -->
             <text class="retry-btn" v-if="!longitude || !latitude" @click="getLocation">点击获取位置</text>
-            <!-- 地图容器 -->
+            <!-- 地图容器 - 使用小程序原生map组件 -->
             <view class="map-container" v-if="longitude && latitude">
+                <!-- #ifdef MP-WEIXIN -->
+                <map
+                    id="locationMap"
+                    class="map"
+                    :latitude="latitude"
+                    :longitude="longitude"
+                    :markers="markers"
+                    scale="15"
+                    show-location
+                ></map>
+                <!-- #endif -->
+                <!-- #ifndef MP-WEIXIN -->
                 <div id="locationMap" class="map"></div>
+                <!-- #endif -->
                 <!-- 重新定位按钮 -->
                 <view class="relocate-btn" @click="relocate">
                     <Icon name="rotate-ccw" :size="20" color="#D97757" />
@@ -61,14 +74,6 @@
             </view>
         </view>
 
-        <!-- AI 助手测试入口 -->
-        <view class="ai-test-section">
-            <button class="ai-test-btn" @click="openAiChatModal">
-                <Icon name="bot" :size="18" color="#fff" />
-                <text class="ai-test-text">AI 安全助手</text>
-            </button>
-        </view>
-
         <!-- 人脸识别弹窗 -->
         <view class="face-modal" v-if="showFaceModal">
             <view class="face-modal-content">
@@ -86,60 +91,12 @@
             </view>
         </view>
 
-        <!-- AI 安全提醒弹窗 -->
-        <view class="ai-modal" v-if="showAiModal">
-            <view class="ai-modal-content">
-                <view class="ai-modal-title-row">
-                    <Icon name="alert-triangle" :size="22" color="#e74c3c" />
-                    <text class="ai-modal-title">安全提醒</text>
-                </view>
-                <view class="ai-reminder">
-                    <text class="ai-reminder-text">{{ aiReminder }}</text>
-                </view>
-                <view class="ai-modal-btns">
-                    <button class="ai-modal-btn confirm" @click="closeAiModal">我知道了</button>
-                </view>
-            </view>
-        </view>
-
-        <!-- AI 对话测试弹窗 -->
-        <view class="ai-chat-modal" v-if="showAiChatModal">
-            <view class="ai-chat-content">
-                <view class="ai-chat-header">
-                    <view class="ai-chat-title-row">
-                        <Icon name="bot" :size="20" color="#fff" />
-                        <text class="ai-chat-title">AI 安全助手</text>
-                    </view>
-                    <text class="ai-chat-close" @click="closeAiChatModal">×</text>
-                </view>
-                <view class="ai-chat-messages">
-                    <view class="chat-empty" v-if="aiChatMessages.length === 0">
-                        <text class="chat-empty-text">你好！我是工地安全助手，有什么可以帮你的吗？</text>
-                    </view>
-                    <view v-for="(msg, index) in aiChatMessages" :key="index" :class="['chat-message', msg.role]">
-                        <text class="message-text">{{ msg.content }}</text>
-                    </view>
-                    <view class="chat-loading" v-if="aiChatLoading">
-                        <text class="loading-text">正在思考中...</text>
-                    </view>
-                </view>
-                <view class="ai-chat-input">
-                    <input
-                        class="chat-input"
-                        v-model="aiChatInput"
-                        placeholder="输入问题..."
-                        @confirm="sendAiChat"
-                    />
-                    <button class="chat-send-btn" @click="sendAiChat" :disabled="!aiChatInput || aiChatLoading">发送</button>
-                </view>
-            </view>
-        </view>
     </view>
 </template>
 
 <script>
 // 导入API方法
-import { doCheckIn, getTodayRecords, deleteTodayRecords, faceVerifyCheckin, aiChat } from '@/api/request.js'
+import { doCheckIn, getTodayRecords, deleteTodayRecords, faceVerifyCheckin } from '@/api/request.js'
 // 导入图标组件
 import Icon from '@/components/Icon.vue'
 
@@ -161,18 +118,13 @@ export default {
                 offTime: ''           // 下班打卡时间
             },
             map: null,                // 地图实例
+            markers: [],               // 地图标记
             showFaceModal: false,     // 人脸弹窗
             faceVideo: null,          // 视频元素
             faceStream: null,         // 摄像头流
             capturedImage: null,      // 拍摄的照片
-            faceHint: '请将面部对准框内', // 提示文字
-            pendingCheckType: null,   // 待打卡类型
-            showAiModal: false,       // AI 提醒弹窗
-            aiReminder: '',           // AI 提醒内容
-            showAiChatModal: false,   // AI 对话测试弹窗
-            aiChatInput: '',          // AI 对话输入
-            aiChatMessages: [],       // AI 对话消息列表
-            aiChatLoading: false      // AI 对话加载中
+faceHint: '请将面部对准框内', // 提示文字
+            pendingCheckType: null   // 待打卡类型
         }
     },
     // 计算属性：根据打卡状态显示不同按钮文字
@@ -285,64 +237,16 @@ export default {
             );
         },
 
-        // 初始化地图
+        // 初始化地图 - 小程序原生map组件
         initMap() {
-            const that = this;
-
-            // 检查 Leaflet 是否加载
-            if (typeof L === 'undefined') {
-                console.error('Leaflet 库未加载');
-                return;
-            }
-
-            // 检查地图容器是否存在
-            const mapContainer = document.getElementById('locationMap');
-            if (!mapContainer) {
-                console.error('地图容器不存在');
-                return;
-            }
-
-            console.log('开始初始化地图，容器尺寸:', mapContainer.offsetWidth, 'x', mapContainer.offsetHeight);
-
-            // 如果地图未初始化
-            if (!that.map) {
-                // 创建地图实例（隐藏右下角名称）
-                that.map = L.map('locationMap', {
-                    center: [that.latitude, that.longitude],
-                    zoom: 15,
-                    zoomControl: true,
-                    attributionControl: false
-                });
-
-                // 添加高德地图瓦片图层（国内访问更快）
-                L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-                    subdomains: ['1', '2', '3', '4'],
-                    maxZoom: 18
-                }).addTo(that.map);
-
-                // 添加标记
-                L.marker([that.latitude, that.longitude])
-                    .addTo(that.map);
-
-                console.log('地图初始化完成');
-
-                // 延迟刷新地图尺寸，确保完全显示
-                setTimeout(() => {
-                    that.map.invalidateSize();
-                }, 200);
-            } else {
-                // 地图已存在，只更新中心点和标记
-                that.map.setView([that.latitude, that.longitude], 15);
-                // 清除现有标记
-                that.map.eachLayer((layer) => {
-                    if (layer instanceof L.Marker) {
-                        that.map.removeLayer(layer);
-                    }
-                });
-                // 添加新标记
-                L.marker([that.latitude, that.longitude])
-                    .addTo(that.map);
-            }
+            // 设置地图标记点（使用默认红色标记）
+            this.markers = [{
+                id: 1,
+                latitude: this.latitude,
+                longitude: this.longitude,
+                width: 30,
+                height: 30
+            }];
         },
 
         // 获取今日打卡记录
@@ -558,12 +462,6 @@ export default {
                     uni.showToast({ title: `${typeText}打卡成功`, icon: 'success' });
                     this.closeFaceModal();
                     await this.fetchTodayRecords();
-
-                    // 如果有 AI 提醒，显示弹窗
-                    if (res.ai_reminder) {
-                        this.aiReminder = res.ai_reminder;
-                        this.showAiModal = true;
-                    }
                 } else {
                     this.faceHint = res.message || '验证失败，请重试';
                     this.capturedImage = null;
@@ -573,48 +471,6 @@ export default {
                 this.capturedImage = null;
             } finally {
                 this.isLoading = false;
-            }
-        },
-
-        // 关闭 AI 提醒弹窗
-        closeAiModal() {
-            this.showAiModal = false;
-            this.aiReminder = '';
-        },
-
-        // 打开 AI 对话测试弹窗
-        openAiChatModal() {
-            this.showAiChatModal = true;
-            this.aiChatInput = '';
-            this.aiChatMessages = [];
-        },
-
-        // 关闭 AI 对话测试弹窗
-        closeAiChatModal() {
-            this.showAiChatModal = false;
-            this.aiChatInput = '';
-        },
-
-        // 发送 AI 对话消息
-        async sendAiChat() {
-            if (!this.aiChatInput.trim() || this.aiChatLoading) return;
-
-            const userMessage = this.aiChatInput.trim();
-            this.aiChatMessages.push({ role: 'user', content: userMessage });
-            this.aiChatInput = '';
-            this.aiChatLoading = true;
-
-            try {
-                const res = await aiChat(userMessage);
-                if (res.success) {
-                    this.aiChatMessages.push({ role: 'assistant', content: res.reply });
-                } else {
-                    this.aiChatMessages.push({ role: 'assistant', content: '抱歉，AI 服务暂时不可用。' });
-                }
-            } catch (e) {
-                this.aiChatMessages.push({ role: 'assistant', content: '网络错误，请稍后重试。' });
-            } finally {
-                this.aiChatLoading = false;
             }
         },
 
@@ -719,10 +575,6 @@ page {
     --accent-blue-light: #6ca1f9;
     --accent-blue-dark: #4a7bd9;
     --accent-blue-border: #3a6bc9;
-
-    /* AI 助手 - 紫蓝渐变，科技感 */
-    --accent-purple: #667EEA;
-    --accent-purple-dark: #764BA2;
 
     /* 文字层次 */
     --text-primary: #1a1a1a;
@@ -1056,37 +908,6 @@ page {
     background: rgba(217, 119, 87, 0.08);
 }
 
-/* ========== AI 助手入口 ========== */
-.ai-test-section {
-    margin-top: 20px;
-    text-align: center;
-}
-
-.ai-test-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 14px 32px;
-    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
-    border-radius: 30px;
-    border: none;
-    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
-    transition: all 0.25s ease;
-}
-
-.ai-test-btn:active {
-    transform: scale(0.96);
-    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
-}
-
-.ai-test-text {
-    font-size: 14px;
-    color: #fff;
-    font-weight: 600;
-    letter-spacing: 1px;
-}
-
 /* ========== 人脸识别弹窗 ========== */
 .face-modal {
     position: fixed;
@@ -1217,280 +1038,5 @@ page {
 .modal-btn.confirm:active {
     transform: scale(0.96);
     box-shadow: 0 2px 8px rgba(217, 119, 87, 0.3);
-}
-
-/* ========== AI 安全提醒弹窗 ========== */
-.ai-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1100;
-}
-
-.ai-modal-content {
-    width: 85%;
-    max-width: 320px;
-    background: var(--bg-card);
-    border-radius: 24px;
-    padding: 28px 24px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(231, 76, 60, 0.15);
-}
-
-.ai-modal-title-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    margin-bottom: 20px;
-}
-
-.ai-modal-title {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
-    letter-spacing: 2px;
-}
-
-.ai-reminder {
-    background: rgba(231, 76, 60, 0.05);
-    border-radius: 16px;
-    padding: 18px;
-    margin-bottom: 24px;
-    border: 1px solid rgba(231, 76, 60, 0.1);
-}
-
-.ai-reminder-text {
-    font-size: 14px;
-    color: var(--text-primary);
-    line-height: 1.7;
-    white-space: pre-wrap;
-}
-
-.ai-modal-btns {
-    display: flex;
-    justify-content: center;
-}
-
-.ai-modal-btn {
-    width: 140px;
-    height: 46px;
-    border-radius: 23px;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    border: none;
-}
-
-.ai-modal-btn.confirm {
-    background-image: linear-gradient(180deg, #e98363 0%, #D97757 100%);
-    color: #fff;
-    box-shadow: 0 4px 16px rgba(217, 119, 87, 0.35);
-}
-
-.ai-modal-btn.confirm:active {
-    transform: scale(0.96);
-}
-
-/* ========== AI 对话弹窗 ========== */
-.ai-chat-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1200;
-}
-
-.ai-chat-content {
-    width: 90%;
-    max-width: 360px;
-    height: 520px;
-    background: var(--bg-card);
-    border-radius: 24px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-}
-
-.ai-chat-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 18px 20px;
-    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
-}
-
-.ai-chat-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.ai-chat-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #fff;
-    letter-spacing: 1px;
-}
-
-.ai-chat-close {
-    font-size: 28px;
-    color: rgba(255, 255, 255, 0.8);
-    cursor: pointer;
-    line-height: 1;
-    transition: color 0.2s ease;
-    padding: 0 4px;
-}
-
-.ai-chat-close:active {
-    color: #fff;
-}
-
-.ai-chat-messages {
-    flex: 1;
-    padding: 16px;
-    overflow-y: auto;
-    background: #fafafa;
-}
-
-.chat-empty {
-    text-align: center;
-    padding: 50px 20px;
-}
-
-.chat-empty-text {
-    font-size: 14px;
-    color: var(--text-muted);
-    line-height: 1.6;
-}
-
-/* 消息动画 */
-.chat-message {
-    margin-bottom: 14px;
-    display: flex;
-    animation: message-in 0.3s ease;
-}
-
-@keyframes message-in {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.chat-message.user {
-    justify-content: flex-end;
-}
-
-.chat-message.assistant {
-    justify-content: flex-start;
-}
-
-.message-text {
-    max-width: 78%;
-    padding: 12px 16px;
-    border-radius: 18px;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.chat-message.user .message-text {
-    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
-    color: #fff;
-    border-bottom-right-radius: 6px;
-}
-
-.chat-message.assistant .message-text {
-    background: var(--bg-card);
-    color: var(--text-primary);
-    border-bottom-left-radius: 6px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.chat-loading {
-    text-align: center;
-    padding: 16px;
-}
-
-.loading-text {
-    font-size: 13px;
-    color: var(--text-muted);
-    animation: loading-dots 1.5s ease-in-out infinite;
-}
-
-@keyframes loading-dots {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 1; }
-}
-
-.ai-chat-input {
-    display: flex;
-    padding: 14px 16px;
-    gap: 12px;
-    background: var(--bg-card);
-    border-top: 1px solid var(--border-light);
-}
-
-.chat-input {
-    flex: 1;
-    height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--border-light);
-    border-radius: 22px;
-    font-size: 14px;
-    background: #fafafa;
-    color: var(--text-primary);
-    outline: none;
-    transition: all 0.2s ease;
-}
-
-.chat-input::placeholder {
-    color: var(--text-muted);
-}
-
-.chat-input:focus {
-    border-color: rgba(102, 126, 234, 0.5);
-    background: var(--bg-card);
-}
-
-.chat-send-btn {
-    padding: 0 22px;
-    height: 44px;
-    border-radius: 22px;
-    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-purple-dark) 100%);
-    color: #fff;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    border: none;
-    transition: all 0.2s ease;
-}
-
-.chat-send-btn:active:not([disabled]) {
-    transform: scale(0.96);
-}
-
-.chat-send-btn[disabled] {
-    opacity: 0.4;
 }
 </style>

@@ -13,6 +13,7 @@ from datetime import datetime, date
 from ..database import get_db
 from ..models.user import User
 from ..models.record import CheckInRecord
+from .user import get_current_user
 
 # 创建路由器
 router = APIRouter()
@@ -77,30 +78,18 @@ class WorkHoursResponse(BaseModel):
     total_hours: float                 # 月总工时
 
 
-# ========== 工具函数 ==========
-
-def get_current_user(db: Session) -> User:
-    """获取当前用户（简化版）"""
-    user = db.query(User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="未登录")
-    return user
-
-
 # ========== API 路由 ==========
 
 @router.post("/do", response_model=CheckInResponse)
-def do_checkin(request: CheckInRequest, db: Session = Depends(get_db)):
+def do_checkin(request: CheckInRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     打卡
     - 记录打卡时间、位置、照片等信息
     """
-    user = get_current_user(db)
-
     # 检查今天是否已经打过同类卡
     today = date.today()
     existing = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         CheckInRecord.check_type == request.check_type,
         func.date(CheckInRecord.check_time) == today
     ).first()
@@ -128,15 +117,14 @@ def do_checkin(request: CheckInRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/today", response_model=List[CheckInResponse])
-def get_today_records(db: Session = Depends(get_db)):
+def get_today_records(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     获取今天的打卡记录
     """
-    user = get_current_user(db)
     today = date.today()
 
     records = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         func.date(CheckInRecord.check_time) == today
     ).order_by(CheckInRecord.check_time).all()
 
@@ -147,13 +135,12 @@ def get_today_records(db: Session = Depends(get_db)):
 def get_month_records(
     year: int = Query(..., description="年份"),
     month: int = Query(..., description="月份"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     获取指定月份的打卡记录
     """
-    user = get_current_user(db)
-
     # 构建日期范围
     start_date = date(year, month, 1)
     if month == 12:
@@ -162,7 +149,7 @@ def get_month_records(
         end_date = date(year, month + 1, 1)
 
     records = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         CheckInRecord.check_time >= start_date,
         CheckInRecord.check_time < end_date
     ).order_by(CheckInRecord.check_time.desc()).all()
@@ -174,6 +161,7 @@ def get_month_records(
 def get_stats(
     year: int = Query(..., description="年份"),
     month: int = Query(..., description="月份"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -183,8 +171,6 @@ def get_stats(
     - 迟到天数
     - 早退天数
     """
-    user = get_current_user(db)
-
     # 构建日期范围
     start_date = date(year, month, 1)
     if month == 12:
@@ -194,7 +180,7 @@ def get_stats(
 
     # 获取该月所有打卡记录
     records = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         CheckInRecord.check_time >= start_date,
         CheckInRecord.check_time < end_date
     ).all()
@@ -235,14 +221,13 @@ def get_stats(
 def get_work_hours(
     year: int = Query(..., description="年份"),
     month: int = Query(..., description="月份"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     获取指定月份的每日工时统计
     - 用于绘制工时柱状图
     """
-    user = get_current_user(db)
-
     # 构建日期范围
     start_date = date(year, month, 1)
     if month == 12:
@@ -252,7 +237,7 @@ def get_work_hours(
 
     # 获取该月所有打卡记录
     records = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         CheckInRecord.check_time >= start_date,
         CheckInRecord.check_time < end_date
     ).order_by(CheckInRecord.check_time).all()
@@ -294,16 +279,15 @@ def get_work_hours(
 
 
 @router.delete("/today")
-def delete_today_records(db: Session = Depends(get_db)):
+def delete_today_records(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     删除今天的打卡记录（用于测试）
     """
-    user = get_current_user(db)
     today = date.today()
 
     # 删除今天的所有打卡记录
     count = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         func.date(CheckInRecord.check_time) == today
     ).delete()
 
@@ -349,19 +333,17 @@ class FaceCheckInResponse(BaseModel):
 
 
 @router.post("/face-verify", response_model=FaceCheckInResponse)
-def face_verify_checkin(request: FaceCheckInRequest, db: Session = Depends(get_db)):
+def face_verify_checkin(request: FaceCheckInRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     人脸验证打卡
     1. 使用百度 AI 验证用户人脸
     2. 检测是否佩戴安全帽
     3. 验证通过后完成打卡（未戴安全帽会记录违规）
     """
-    user = get_current_user(db)
-
     # 检查今天是否已经打过同类卡
     today = date.today()
     existing = db.query(CheckInRecord).filter(
-        CheckInRecord.user_id == user.id,
+        CheckInRecord.user_id == current_user.id,
         CheckInRecord.check_type == request.check_type,
         func.date(CheckInRecord.check_time) == today
     ).first()
@@ -382,23 +364,9 @@ def face_verify_checkin(request: FaceCheckInRequest, db: Session = Depends(get_d
 
     # 检查百度 AI 服务是否可用
     if not is_baidu_face_available():
-        # 降级方案：跳过人脸验证，直接打卡（测试模式）
-        record = CheckInRecord(
-            user_id=user.id,
-            check_type=request.check_type,
-            check_time=datetime.now(),
-            longitude=request.longitude,
-            latitude=request.latitude,
-            address=request.address,
-            photo="face_verified_test"
-        )
-        db.add(record)
-        db.commit()
-        db.refresh(record)
         return FaceCheckInResponse(
-            success=True,
-            message="打卡成功（百度 AI 未配置，测试模式）",
-            record=record
+            success=False,
+            message="百度 AI 人脸验证服务暂时不可用，请联系管理员"
         )
 
     # 去除 Base64 前缀（如果有）

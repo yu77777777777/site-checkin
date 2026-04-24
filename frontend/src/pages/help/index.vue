@@ -134,22 +134,6 @@ page {
     --accent-text: #ffffff;
 }
 
-/* 暗黑模式 */
-html.dark-mode page {
-    --bg-page: #1a1a1a;
-    --bg-card: #2a2a2a;
-    --accent-orange: #ffffff;
-    --accent-orange-dark: #e0e0e0;
-    --accent-blue: #e0e0e0;
-    --text-primary: #f0f0f0;
-    --text-secondary: #b0b0b0;
-    --text-muted: #707070;
-    --border-light: #3a3a3a;
-    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
-    --accent-shadow: rgba(0, 0, 0, 0.3);
-    --accent-text: #1a1a1a;
-}
-
 .container {
     background-color: var(--bg-page);
     min-height: 100vh;

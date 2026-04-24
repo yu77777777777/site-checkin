@@ -117,6 +117,21 @@ d:\yu7\Site Check-in\
 - Node.js 16+
 - pip / conda
 
+### 快速启动
+
+```bash
+# 1. 启动前端
+cd frontend
+npm run dev:h5 -- --port 5170
+
+# 2. 启动后端
+cd backend
+python run_server.py
+```
+
+> 前端地址: http://localhost:5170
+> 后端地址: http://localhost:8000
+
 ### 后端部署
 
 ```bash
@@ -140,7 +155,7 @@ $env:DASHSCOPE_API_KEY="your_api_key"
 export DASHSCOPE_API_KEY=your_api_key
 
 # 5. 启动服务
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python run_server.py
 ```
 
 后端启动后访问：
@@ -157,13 +172,13 @@ cd frontend
 npm install
 
 # 3. H5 开发模式
-npm run dev:h5
+npm run dev:h5 -- --port 5170
 
 # 4. 构建生产版本
 npm run build:h5
 ```
 
-前端启动后访问: http://localhost:5173
+前端启动后访问: http://localhost:5170
 
 ## API 接口
 

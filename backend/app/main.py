@@ -32,7 +32,7 @@ if sys.platform == 'win32':
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
-from .models import User, CheckInRecord, Violation  # 导入模型，确保表会被创建
+from .models import User, CheckInRecord, Violation, UserSettings  # 导入模型，确保表会被创建
 
 # 创建 FastAPI 应用实例
 app = FastAPI(
