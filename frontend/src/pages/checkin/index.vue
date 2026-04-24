@@ -25,7 +25,7 @@
                     :latitude="mapLatitude"
                     :longitude="mapLongitude"
                     :scale="15"
-                    :show-location="true"
+                    :show-location="false"
                     :enable-overlooking="false"
                     :enable-zoom="true"
                     :enable-scroll="true"
