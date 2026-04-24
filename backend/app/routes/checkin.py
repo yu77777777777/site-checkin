@@ -19,6 +19,50 @@ from .user import get_current_user
 router = APIRouter()
 
 
+# ========== 辅助函数 ==========
+
+def get_address_from_coords(longitude: float, latitude: float, provided_address: str = None) -> str:
+    """
+    根据经纬度获取地址
+
+    如果提供了地址且不是纯坐标格式，则直接使用
+    如果没有提供地址或地址是纯坐标格式，则尝试逆地理编码
+    """
+    # 如果已经提供了有效地址（非纯坐标格式），直接使用
+    if provided_address:
+        # 检查是否是纯坐标格式（如 "31.2345, 121.2345"）
+        coord_parts = provided_address.replace(',', ' ').split()
+        if len(coord_parts) == 2:
+            try:
+                float(coord_parts[0].strip())
+                float(coord_parts[1].strip())
+                # 是纯坐标，需要逆地理编码
+                pass
+            except:
+                # 不是纯坐标，是真实地址
+                return provided_address
+        else:
+            # 不是纯坐标格式，应该是真实地址
+            return provided_address
+
+    # 尝试逆地理编码
+    if longitude and latitude:
+        # 优先获取简短地址（省市区）
+        short_addr = get_short_address(latitude, longitude)
+        if short_addr:
+            return short_addr
+
+        # 获取完整地址
+        full_addr = reverse_geocode(latitude, longitude)
+        if full_addr:
+            return full_addr
+
+        # 逆地理编码失败，返回坐标字符串
+        return f"{latitude:.4f}, {longitude:.4f}"
+
+    return provided_address or ""
+
+
 # ========== Pydantic 模型 ==========
 
 class CheckInRequest(BaseModel):
@@ -97,14 +141,21 @@ def do_checkin(request: CheckInRequest, current_user: User = Depends(get_current
     if existing:
         raise HTTPException(status_code=400, detail=f"今天已经{'上班' if request.check_type == 'in' else '下班'}打卡了")
 
+    # 获取真实地址（逆地理编码）
+    real_address = get_address_from_coords(
+        request.longitude,
+        request.latitude,
+        request.address
+    )
+
     # 创建打卡记录
     record = CheckInRecord(
-        user_id=user.id,
+        user_id=current_user.id,
         check_type=request.check_type,
         check_time=datetime.now(),  # 使用本地时间
         longitude=request.longitude,
         latitude=request.latitude,
-        address=request.address,
+        address=real_address,
         photo=request.photo,
         remark=request.remark
     )
@@ -305,6 +356,7 @@ from ..services.baidu_face_service import (
 )
 from ..services.helmet_service import detect_helmet, is_helmet_detection_available
 from ..services.llm_service import get_safety_reminder
+from ..services.location_service import reverse_geocode, is_amap_available, get_short_address
 from ..models.violation import Violation
 from PIL import Image
 from io import BytesIO
@@ -356,7 +408,7 @@ def face_verify_checkin(request: FaceCheckInRequest, current_user: User = Depend
         )
 
     # 检查用户是否已录入人脸（百度 AI 的 face_token）
-    if not user.face_registered or not user.face_encoding:
+    if not current_user.face_registered or not current_user.face_encoding:
         return FaceCheckInResponse(
             success=False,
             message="请先录入人脸"
@@ -375,7 +427,7 @@ def face_verify_checkin(request: FaceCheckInRequest, current_user: User = Depend
         image_base64 = image_base64.split(',')[1]
 
     # 使用百度 AI 进行 1:1 人脸验证
-    verify_result = verify_face(image_base64, user.face_encoding)
+    verify_result = verify_face(image_base64, current_user.face_encoding)
 
     if not verify_result['success']:
         return FaceCheckInResponse(
@@ -428,7 +480,7 @@ def face_verify_checkin(request: FaceCheckInRequest, current_user: User = Depend
 
             # 记录违规
             violation = Violation(
-                user_id=user.id,
+                user_id=current_user.id,
                 violation_type="no_helmet",
                 description="打卡时未佩戴安全帽",
                 image=image_base64[:100] if image_base64 else None,
@@ -450,13 +502,20 @@ def face_verify_checkin(request: FaceCheckInRequest, current_user: User = Depend
             )
 
     # 创建打卡记录
+    # 获取真实地址（逆地理编码）
+    real_address = get_address_from_coords(
+        request.longitude,
+        request.latitude,
+        request.address
+    )
+
     record = CheckInRecord(
-        user_id=user.id,
+        user_id=current_user.id,
         check_type=request.check_type,
         check_time=datetime.now(),
         longitude=request.longitude,
         latitude=request.latitude,
-        address=request.address,
+        address=real_address,
         photo="face_verified_baidu"
     )
 

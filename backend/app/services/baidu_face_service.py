@@ -234,8 +234,11 @@ def register_face(user_id: str, image_base64: str, group_id: str = 'default') ->
             'liveness_control': 'NORMAL'
         }
 
+        print(f"注册人脸请求 payload: group_id={group_id}, user_id={user_id}")  # 调试
         response = requests.post(url, headers=headers, json=payload)
         result = response.json()
+
+        print(f"百度人脸注册 API 返回：{result}")  # 调试日志
 
         if result.get('error_code', 0) != 0:
             error_code = result.get('error_code')

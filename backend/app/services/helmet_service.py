@@ -184,10 +184,12 @@ def detect_helmet(image: np.ndarray) -> Dict:
 
                             if class_name == "helmet" and confidence > 0.5:
                                 has_helmet = True
+                                has_person = True  # 检测到安全帽说明有人
                                 max_confidence = max(max_confidence, confidence)
 
                             elif class_name == "no_helmet" and confidence > 0.5:
                                 has_helmet = False
+                                has_person = True  # 检测到未佩戴安全帽也说明有人
                                 max_confidence = max(max_confidence, confidence)
 
                             elif class_name == "person" and confidence > 0.5:

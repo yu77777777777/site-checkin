@@ -27,7 +27,7 @@
         <view class="chart-section">
             <text class="chart-title">每日工时</text>
             <!-- #ifdef MP-WEIXIN -->
-            <view class="simple-bar-chart">
+            <view class="simple-bar-chart" v-if="workHoursData.dailyHours && workHoursData.dailyHours.length > 0">
                 <view class="bar-item" v-for="(item, index) in workHoursData.dailyHours" :key="index">
                     <text class="bar-label">{{ item.day }}日</text>
                     <view class="bar-track">
@@ -36,10 +36,16 @@
                     <text class="bar-value">{{ item.work_hours }}h</text>
                 </view>
             </view>
+            <view class="chart-empty" v-else>
+                <text class="chart-empty-text">暂无工时数据</text>
+            </view>
             <!-- #endif -->
             <!-- #ifndef MP-WEIXIN -->
-            <view class="chart-container">
+            <view class="chart-container" v-if="workHoursData.dailyHours && workHoursData.dailyHours.length > 0">
                 <div id="workHoursChart" class="chart"></div>
+            </view>
+            <view class="chart-empty" v-else>
+                <text class="chart-empty-text">暂无工时数据</text>
             </view>
             <!-- #endif -->
         </view>
@@ -48,7 +54,7 @@
         <view class="chart-section">
             <text class="chart-title">出勤统计</text>
             <!-- #ifdef MP-WEIXIN -->
-            <view class="stats-cards">
+            <view class="stats-cards" v-if="stats.totalDays > 0">
                 <view class="stats-card normal">
                     <text class="stats-card-num">{{ stats.normalDays }}</text>
                     <text class="stats-card-label">正常</text>
@@ -62,10 +68,16 @@
                     <text class="stats-card-label">早退</text>
                 </view>
             </view>
+            <view class="chart-empty" v-else>
+                <text class="chart-empty-text">暂无出勤数据</text>
+            </view>
             <!-- #endif -->
             <!-- #ifndef MP-WEIXIN -->
-            <view class="chart-container">
+            <view class="chart-container" v-if="stats.totalDays > 0">
                 <div id="attendanceChart" class="chart"></div>
+            </view>
+            <view class="chart-empty" v-else>
+                <text class="chart-empty-text">暂无出勤数据</text>
             </view>
             <!-- #endif -->
         </view>
@@ -97,16 +109,23 @@
                         <text class="record-time" :class="item.onTimeLate ? 'late' : ''">
                             {{ item.onTime || '--:--' }}
                         </text>
-                        <text class="record-status" v-if="item.onTime">✓</text>
+                        <view class="record-status" v-if="item.onTime">
+                            <Icon name="check-circle" :size="18" color="#52c41a" />
+                        </view>
                     </view>
                     <view class="record-row">
                         <text class="record-label">下班</text>
                         <text class="record-time">{{ item.offTime || '--:--' }}</text>
-                        <text class="record-status" v-if="item.offTime">✓</text>
+                        <view class="record-status" v-if="item.offTime">
+                            <Icon name="check-circle" :size="18" color="#52c41a" />
+                        </view>
                     </view>
                     <view class="record-row" v-if="item.address">
                         <text class="record-label">位置</text>
-                        <text class="record-location">{{ item.address }}</text>
+                        <text class="record-location">
+                            <Icon name="map-pin" :size="14" color="#D97757" class="location-icon" />
+                            {{ item.address }}
+                        </text>
                     </view>
                 </view>
             </view>
@@ -117,8 +136,10 @@
 <script>
 // 导入API方法
 import { getMonthRecords, getStats, getWorkHours } from '@/api/request.js'
+import Icon from '@/components/Icon.vue'
 
 export default {
+    components: { Icon },
     data() {
         return {
             currentYear: 0,    // 当前选中年份
@@ -696,6 +717,20 @@ page {
     letter-spacing: 1px;
 }
 
+/* ========== 图表空数据提示 ========== */
+.chart-empty {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 30px 0;
+}
+
+.chart-empty-text {
+    color: var(--text-muted);
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
 /* ========== 记录列表 ========== */
 .record-card {
     background-color: var(--bg-card);
@@ -781,14 +816,9 @@ page {
 .record-status {
     width: 24px;
     height: 24px;
-    background: var(--success);
-    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
-    font-size: 12px;
-    box-shadow: 0 2px 8px rgba(82, 196, 26, 0.3);
 }
 
 .record-location {
@@ -797,11 +827,10 @@ page {
     color: var(--text-secondary);
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
 }
 
-.record-location::before {
-    content: '📍';
-    font-size: 12px;
+.location-icon {
+    flex-shrink: 0;
 }
 </style>

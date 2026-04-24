@@ -10,6 +10,19 @@
             <view class="camera-wrapper">
                 <!-- 人脸框 -->
                 <view class="face-frame"></view>
+                <!-- #ifdef MP-WEIXIN -->
+                <!-- 小程序原生相机组件 -->
+                <camera
+                    v-if="!capturedImage"
+                    class="camera-element"
+                    device-position="front"
+                    flash="off"
+                    @error="onCameraError"
+                ></camera>
+                <!-- #endif -->
+                <!-- #ifndef MP-WEIXIN -->
+                <!-- H5 摄像头会在 initCamera 中动态创建 -->
+                <!-- #endif -->
                 <!-- 拍摄的照片预览 -->
                 <image v-if="capturedImage" :src="capturedImage" class="captured-image" mode="aspectFill"></image>
             </view>
@@ -53,7 +66,8 @@ export default {
             capturedImage: null,
             isProcessing: false,
             faceRegistered: false,
-            statusText: '请点击拍照按钮'
+            statusText: '请点击拍照按钮',
+            cameraContext: null  // 小程序相机上下文
         }
     },
     computed: {
@@ -90,6 +104,12 @@ export default {
         async initCamera() {
             console.log('=== initCamera 开始 ===')
 
+            // #ifdef MP-WEIXIN
+            // 小程序环境：使用原生 camera 组件，已经在模板中渲染
+            this.statusText = '请允许摄像头权限'
+            // #endif
+
+            // #ifndef MP-WEIXIN
             // H5 环境
             if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
                 try {
@@ -137,6 +157,7 @@ export default {
                 console.log('非浏览器环境或无 mediaDevices')
                 this.statusText = '当前环境不支持摄像头'
             }
+            // #endif
         },
 
         // 停止摄像头
@@ -153,6 +174,40 @@ export default {
 
         // 拍照
         capturePhoto() {
+            // #ifdef MP-WEIXIN
+            // 小程序：使用原生 camera 组件拍照
+            if (!this.cameraContext) {
+                this.cameraContext = uni.createCameraContext()
+            }
+
+            this.cameraContext.takePhoto({
+                quality: 'high',
+                success: (res) => {
+                    console.log('拍照成功', res)
+                    // 读取临时文件并转换为 base64
+                    uni.getFileSystemManager().readFile({
+                        filePath: res.tempImagePath,
+                        encoding: 'base64',
+                        success: (readRes) => {
+                            console.log('Base64转换成功')
+                            this.capturedImage = 'data:image/jpeg;base64,' + readRes.data
+                            this.statusText = '请确认照片是否清晰'
+                        },
+                        fail: (err) => {
+                            console.error('读取文件失败', err)
+                            uni.showToast({ title: '图片处理失败，请重试', icon: 'none' })
+                        }
+                    })
+                },
+                fail: (err) => {
+                    console.error('拍照失败', err)
+                    uni.showToast({ title: '拍照失败，请重试', icon: 'none' })
+                }
+            })
+            // #endif
+
+            // #ifndef MP-WEIXIN
+            // H5：使用 video 元素截图
             if (!this.video && !this.stream) {
                 uni.showToast({ title: '请先等待摄像头就绪', icon: 'none' })
                 return
@@ -172,6 +227,13 @@ export default {
 
             this.capturedImage = canvas.toDataURL('image/jpeg', 0.8)
             this.statusText = '请确认照片是否清晰'
+            // #endif
+        },
+
+        // 相机错误处理
+        onCameraError(e) {
+            console.error('相机错误', e)
+            uni.showToast({ title: '相机出错: ' + (e.detail ? e.detail.errMsg : '未知错误'), icon: 'none' })
         },
 
         // 重拍
@@ -302,6 +364,12 @@ page {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+/* 小程序 camera 组件样式 */
+.camera-element {
+    width: 100%;
+    height: 100%;
 }
 
 /* 人脸框 - 温暖科技感 */

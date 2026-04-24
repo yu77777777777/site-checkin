@@ -16,7 +16,7 @@
         <!-- 安全数据卡片 -->
         <view class="safety-card">
             <view class="safety-header">
-                <Icon name="shield-check" :size="18" color="#fff" />
+                <Icon name="shield" :size="26" color="#fff" />
                 <text class="safety-title">您的安全档案</text>
             </view>
             <view class="safety-stats">

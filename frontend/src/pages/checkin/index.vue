@@ -17,11 +17,15 @@
                 <map
                     id="locationMap"
                     class="map"
-                    :latitude="latitude"
-                    :longitude="longitude"
+                    :latitude="mapLatitude"
+                    :longitude="mapLongitude"
+                    :scale="15"
+                    :show-location="false"
+                    :enable-overlooking="false"
+                    :enable-zoom="true"
+                    :enable-scroll="true"
                     :markers="markers"
-                    scale="15"
-                    show-location
+                    @regionchange="onMapRegionChange"
                 ></map>
                 <!-- #endif -->
                 <!-- #ifndef MP-WEIXIN -->
@@ -80,12 +84,39 @@
                 <text class="modal-title">人脸识别验证</text>
                 <view class="camera-preview">
                     <view class="face-guide"></view>
+                    <!-- #ifdef MP-WEIXIN -->
+                    <!-- 小程序原生相机组件 - 实时预览 -->
+                    <camera
+                        v-if="!capturedImage"
+                        class="camera-element"
+                        device-position="front"
+                        flash="off"
+                        @error="onCameraError"
+                    ></camera>
+                    <!-- #endif -->
+                    <!-- #ifndef MP-WEIXIN -->
+                    <!-- H5实时摄像头预览 -->
+                    <video
+                        v-if="!capturedImage && faceVideo"
+                        class="face-video"
+                        autoplay
+                        playsinline
+                        muted
+                        :srcObject="faceStream ? faceStream : null"
+                    ></video>
+                    <!-- #endif -->
+                    <!-- 拍照后的图片预览 -->
                     <image v-if="capturedImage" :src="capturedImage" class="captured-preview" mode="aspectFill"></image>
                 </view>
                 <text class="modal-hint">{{ faceHint }}</text>
                 <view class="modal-btns">
                     <button class="modal-btn cancel" @click="closeFaceModal">取消</button>
+                    <!-- #ifdef MP-WEIXIN -->
+                    <button v-if="!capturedImage" class="modal-btn capture" @click="takePhoto">拍照</button>
+                    <!-- #endif -->
+                    <!-- #ifndef MP-WEIXIN -->
                     <button v-if="!capturedImage" class="modal-btn capture" @click="captureFace">拍照</button>
+                    <!-- #endif -->
                     <button v-else class="modal-btn confirm" @click="verifyFace">验证</button>
                 </view>
             </view>
@@ -110,20 +141,22 @@ export default {
             currentTime: '',          // 当前时间
             currentWeek: '',          // 当前星期
             timer: null,              // 定时器
-            longitude: null,          // 经度
-            latitude: null,           // 纬度
+            longitude: null,          // 经度（实际打卡位置）
+            latitude: null,           // 纬度（实际打卡位置）
+            mapLatitude: null,        // 地图显示纬度（固定为定位时的位置）
+            mapLongitude: null,       // 地图显示经度（固定为定位时的位置）
+            markers: [],              // 地图标点
             isLoading: false,         // 是否正在加载
             todayRecords: {           // 今日打卡记录
                 onTime: '',           // 上班打卡时间
                 offTime: ''           // 下班打卡时间
             },
-            map: null,                // 地图实例
-            markers: [],               // 地图标记
             showFaceModal: false,     // 人脸弹窗
             faceVideo: null,          // 视频元素
             faceStream: null,         // 摄像头流
             capturedImage: null,      // 拍摄的照片
-faceHint: '请将面部对准框内', // 提示文字
+            cameraContext: null,      // 相机上下文
+            faceHint: '请将面部对准框内', // 提示文字
             pendingCheckType: null   // 待打卡类型
         }
     },
@@ -177,77 +210,49 @@ faceHint: '请将面部对准框内', // 提示文字
                 success: (res) => {
                     console.log('uni 定位成功', res);
                     uni.hideLoading();
-                    // 保存经纬度
+                    // 保存实际打卡位置
                     that.longitude = res.longitude;
                     that.latitude = res.latitude;
-                    // 等待 DOM 渲染完成后初始化地图
-                    that.$nextTick(() => {
-                        that.initMap();
-                    });
+                    // 固定地图显示位置（只在首次或刷新时更新）
+                    that.mapLongitude = res.longitude;
+                    that.mapLatitude = res.latitude;
+                    // 创建地图标点 - 固定在定位位置，不随地图移动
+                    that.markers = [{
+                        id: 1,
+                        latitude: res.latitude,
+                        longitude: res.longitude,
+                        width: 30,
+                        height: 30,
+                        title: '我的位置'
+                        // 不指定 iconPath，使用默认蓝色marker
+                    }];
                 },
                 fail: (err) => {
                     console.log('uni 定位失败', err);
-                    // 如果 uni 定位失败，尝试 HTML5 定位
-                    that.getHtml5Location();
+                    uni.hideLoading();
+                    // 显示错误提示
+                    let errorMsg = '获取位置失败';
+                    if (err.errMsg) {
+                        if (err.errMsg.includes('auth deny')) {
+                            errorMsg = '定位权限被拒绝，请允许位置权限';
+                        } else if (err.errMsg.includes('timeout')) {
+                            errorMsg = '定位超时，请重试';
+                        } else if (err.errMsg.includes('no network')) {
+                            errorMsg = '网络不可用，请检查网络';
+                        }
+                    }
+                    uni.showToast({ title: errorMsg, icon: 'none', duration: 2000 });
                 }
             });
         },
 
-        // HTML5 定位（作为后备方案）
-        getHtml5Location() {
-            const that = this;
-
-            if (!navigator.geolocation) {
-                uni.hideLoading();
-                uni.showToast({ title: '浏览器不支持定位', icon: 'none' });
-                return;
-            }
-
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    console.log('HTML5 定位成功', position);
-                    uni.hideLoading();
-                    that.longitude = position.coords.longitude;
-                    that.latitude = position.coords.latitude;
-                    // 等待 DOM 渲染完成后初始化地图
-                    that.$nextTick(() => {
-                        that.initMap();
-                    });
-                },
-                (error) => {
-                    console.log('HTML5 定位失败', error);
-                    uni.hideLoading();
-                    let errorMsg = '获取位置失败';
-                    if (error.code === 1) {
-                        errorMsg = '定位被拒绝，请允许位置权限';
-                    } else if (error.code === 2) {
-                        errorMsg = '无法获取位置，请检查 GPS 是否开启';
-                    } else if (error.code === 3) {
-                        errorMsg = '定位超时，请点击重试';
-                    }
-                    uni.showToast({ title: errorMsg, icon: 'none' });
-                    that.longitude = null;
-                    that.latitude = null;
-                },
-                {
-                    enableHighAccuracy: true,
-                    timeout: 10000,
-                    maximumAge: 0
-                }
-            );
+        // 地图区域变化事件（用户移动地图时触发）
+        // 注意：这里不做任何操作，标点位置由 markers 属性固定，不会随地图移动
+        onMapRegionChange(e) {
+            // 用户拖动地图时，标点始终保持在 markers 指定的位置
+            console.log('地图区域变化:', e.type);
         },
 
-        // 初始化地图 - 小程序原生map组件
-        initMap() {
-            // 设置地图标记点（使用默认红色标记）
-            this.markers = [{
-                id: 1,
-                latitude: this.latitude,
-                longitude: this.longitude,
-                width: 30,
-                height: 30
-            }];
-        },
 
         // 获取今日打卡记录
         async fetchTodayRecords() {
@@ -375,6 +380,13 @@ faceHint: '请将面部对准框内', // 提示文字
 
         // 初始化人脸摄像头
         async initFaceCamera() {
+            // #ifdef MP-WEIXIN
+            // 小程序：使用原生 camera 组件，已经在模板中渲染
+            // 相机上下文会在 takePhoto 时创建
+            // #endif
+
+            // #ifndef MP-WEIXIN
+            // H5：使用摄像头
             if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({
@@ -410,10 +422,55 @@ faceHint: '请将面部对准框内', // 提示文字
                     this.closeFaceModal();
                 }
             }
+            // #endif
+        },
+
+        // 小程序拍照
+        takePhoto() {
+            // #ifdef MP-WEIXIN
+            // 创建相机上下文
+            if (!this.cameraContext) {
+                this.cameraContext = uni.createCameraContext();
+            }
+
+            this.cameraContext.takePhoto({
+                quality: 'high',
+                success: (res) => {
+                    console.log('拍照成功', res);
+                    // 读取临时文件并转换为 base64
+                    uni.getFileSystemManager().readFile({
+                        filePath: res.tempImagePath,
+                        encoding: 'base64',
+                        success: (readRes) => {
+                            console.log('Base64转换成功');
+                            // 添加 data:image/jpeg;base64, 前缀
+                            this.capturedImage = 'data:image/jpeg;base64,' + readRes.data;
+                            this.faceHint = '点击验证完成打卡';
+                        },
+                        fail: (err) => {
+                            console.error('读取文件失败', err);
+                            uni.showToast({ title: '图片处理失败，请重试', icon: 'none' });
+                        }
+                    });
+                },
+                fail: (err) => {
+                    console.error('拍照失败', err);
+                    uni.showToast({ title: '拍照失败，请重试', icon: 'none' });
+                }
+            });
+            // #endif
+        },
+
+        // 相机错误处理
+        onCameraError(e) {
+            console.error('相机错误', e);
+            uni.showToast({ title: '相机出错: ' + (e.detail ? e.detail.errMsg : '未知错误'), icon: 'none' });
+            this.closeFaceModal();
         },
 
         // 停止摄像头
         stopFaceCamera() {
+            // #ifndef MP-WEIXIN
             if (this.faceStream) {
                 this.faceStream.getTracks().forEach(track => track.stop());
                 this.faceStream = null;
@@ -423,10 +480,12 @@ faceHint: '请将面部对准框内', // 提示文字
                 this.faceVideo.parentNode.removeChild(this.faceVideo);
                 this.faceVideo = null;
             }
+            // #endif
         },
 
-        // 拍照
+        // 拍照（H5模式）
         captureFace() {
+            // #ifndef MP-WEIXIN
             const videoEl = this.faceVideo;
             if (!videoEl) {
                 uni.showToast({ title: '摄像头未就绪', icon: 'none' });
@@ -439,6 +498,7 @@ faceHint: '请将面部对准框内', // 提示文字
             ctx.drawImage(videoEl, 0, 0);
             this.capturedImage = canvas.toDataURL('image/jpeg', 0.8);
             this.faceHint = '点击验证完成打卡';
+            // #endif
         },
 
         // 验证人脸并打卡
@@ -526,7 +586,8 @@ faceHint: '请将面部对准框内', // 提示文字
 
     // 页面显示时
     onShow() {
-        // 每次显示时检查登录状态并刷新打卡记录
+        // 每次显示时刷新打卡记录，但不要重新获取位置
+        // 位置只有在 onLoad 或用户点击刷新按钮时才获取
         const token = uni.getStorageSync('token');
         if (token) {
             this.fetchTodayRecords();
@@ -951,6 +1012,11 @@ page {
     border-radius: 18px;
     overflow: hidden;
     border: 2px solid rgba(0, 0, 0, 0.05);
+}
+
+.camera-element {
+    width: 100%;
+    height: 100%;
 }
 
 .face-video {
